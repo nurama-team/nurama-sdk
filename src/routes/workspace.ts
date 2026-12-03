@@ -4,6 +4,10 @@ import NuramaClient from '../NuramaClient.js';
 export interface CreateWorkspaceData {
     name: string;
     description?: string;
+    /** One of the approved colours (`Config.colors.approvedColors`). */
+    color?: string;
+    /** `try`: only on the free Try plan (once per account); refused with `tryNotAvailable` otherwise. */
+    plan?: 'try';
 }
 
 export interface UpdateWorkspaceData {
@@ -41,6 +45,19 @@ export default function createWorkspaceMethods(client: NuramaClient) {
         endpoint: '/v1/workspaces',
         method: 'POST',
         body: data,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Record that the workspace's owner has been through first-run onboarding (create the first project, Getting
+     * Started), so it isn't run again. Idempotent. Returns the workspace with `onboardedAt` set.
+     * @param {string} workspaceId
+     */
+    async markOnboarded(workspaceId: string): Promise<any> {
+      return client._request({
+        endpoint: `/v1/workspaces/${workspaceId}/onboarded`,
+        method: 'POST',
         sendJWT: true,
       });
     },

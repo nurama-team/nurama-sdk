@@ -40,6 +40,34 @@ export interface GetInvitesToResourceParams {
 export type InviteResponse = Invite;
 // Assuming the response for getInvites might be complex depending on params
 export type PaginatedInvitesResponse = PaginatedResponse<Invite> | { inviter: Invite[], invitee: Invite[] } | Invite[]; 
+/** What `getInviteById` returns: the invite as its link shows it, to anyone who has the link. */
+export interface PublicInviteResource {
+  id: string;
+  name: string;
+  slug?: string;
+  color?: string;
+  logo?: unknown;
+  /** A project's workspace. */
+  workspaceId?: string;
+  workspace?: PublicInviteResource | null;
+}
+export interface PublicInvite {
+  id: string;
+  inviterId: string;
+  /** The inviter's public profile (or their id if they've gone). */
+  inviter?: { id: string; displayName?: string; firstName?: string; lastName?: string; color?: string; avatar?: unknown } | string;
+  inviteeEmail: string;
+  resourceId: string;
+  resourceType: 'workspace' | 'project';
+  resource: PublicInviteResource | null;
+  role: string;
+  additionalRoles: string[];
+  expires: string;
+  /** An active invite past `expires` (status stays `active`). */
+  expired: boolean;
+  status: 'active' | 'accepted' | 'cancelled';
+  createdAt?: number;
+}
 export type AcceptInviteResponse = {
     membership: Membership; // Use Membership type
     invite: Invite; // Use Invite type
@@ -117,6 +145,20 @@ export default function createInviteMethods(client: NuramaClient) {
         method: 'POST',
         endpoint: `/v1/invites/accept/${inviteId}`,
         sendJWT: true,
+      });
+    },
+
+    /**
+     * Ask the inviter for a new invite: this one expired (`renewal`), or the signed-in user has a different address
+     * (`address`). Public, so it works before signing in; sends the JWT when there is one. At most one email per
+     * invite a day.
+     */
+    async requestNewInvite(inviteId: string): Promise<{ kind: 'renewal' | 'address' }> {
+      if (!inviteId) throw new Error('inviteId is required.');
+      return client._request<{ kind: 'renewal' | 'address' }>({
+        method: 'POST',
+        endpoint: `/v1/invites/${inviteId}/request`,
+        sendJWT: 'optional',
       });
     },
 

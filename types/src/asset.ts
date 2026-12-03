@@ -42,6 +42,7 @@ export interface File {
     | 'customThumbnailOriginal'
     | 'customThumbnail'
     | 'documentText'
+    | 'documentMarkdown'
     | 'storyboard'
     | 'waveform';
   /**
@@ -286,6 +287,8 @@ export interface Asset {
    * Submission file system IDs the asset currently belongs to. Empty when not in any submission.
    */
   submissionFileSystemIds?: string[];
+  /** The Canvas Layouts this asset is on. */
+  canvasLayoutIds?: string[];
   /**
    * The timestamp when the asset was created.
    * @format int64
@@ -453,7 +456,7 @@ export interface DownloadSignedUrlData {
 }
 
 /** The collection a secondary reference lives in. */
-export type AssetReferenceKind = 'reviewer' | 'submission' | 'public' | 'other';
+export type AssetReferenceKind = 'reviewer' | 'submission' | 'public' | 'canvas' | 'knowledge' | 'other';
 
 /** One location an asset is referenced. */
 export interface AssetReference {

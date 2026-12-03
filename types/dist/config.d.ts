@@ -123,5 +123,9 @@ interface Colors {
 export interface Config {
     limits: Limits;
     colors: Colors;
+    /** The current Terms of Service and Privacy Policy, which every account has to have accepted. */
+    terms?: {
+        version: string;
+    };
 }
 export {};

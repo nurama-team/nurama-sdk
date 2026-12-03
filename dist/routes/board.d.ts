@@ -1,5 +1,5 @@
 import NuramaClient from '../NuramaClient.js';
-import { type Board, type BoardColumn, type BoardWithTasks, type Task } from '@nurama/types';
+import { type Board, type BoardColumn, type BoardWithTasks, type SimilarTask, type Task } from '@nurama/types';
 export interface CreateBoardData {
     projectId: string;
     name: string;
@@ -53,6 +53,22 @@ export interface ReorderColumnsData {
         sortOrder: number;
     }[];
 }
+export interface GetSimilarTasksParams {
+    /** The draft task title to compare against existing tasks. */
+    subject: string;
+    /** A task to leave out of the results, e.g. the one whose title is being edited. */
+    excludeTaskId?: string;
+    /** 1–20, default 5. */
+    limit?: number;
+}
+export interface SimilarTasksResponse {
+    /** Best match first. Empty when nothing is close enough. */
+    results: SimilarTask[];
+}
+/** A created task, with the existing tasks it looks like (possible duplicates). */
+export type CreatedBoardTask = Task & {
+    similarTasks?: SimilarTask[];
+};
 export interface CreateBoardTaskData {
     subject: string;
     description?: string;
@@ -105,6 +121,13 @@ export default function createBoardMethods(client: NuramaClient): {
         search?: string;
         tags?: string[];
     }): Promise<Board[]>;
+    /**
+     * Duplicate detection for task creation: the tasks already on the
+     * project's boards whose title looks like `subject`, best match first.
+     * Matches on stemmed words and spelling, with no AI. Searches every
+     * board the caller can see. Advisory — creating a task is never blocked.
+     */
+    getSimilarTasks(projectId: string, params: GetSimilarTasksParams): Promise<SimilarTasksResponse>;
     /**
      * List every task in a project across all boards. Use `boardId:
      * 'unassigned'` to fetch only tasks not yet placed on a board.
@@ -167,8 +190,11 @@ export default function createBoardMethods(client: NuramaClient): {
      * Create a task directly on a board. When `announce` is supplied the
      * server also posts a Nu reply in the named chat threaded under the
      * given message, with this task linked via TaskRelation.
+     *
+     * The returned task carries `similarTasks`: existing tasks it looks
+     * like. To warn before creating, call `getSimilarTasks` first.
      */
-    createBoardTask(boardId: string, data: CreateBoardTaskData): Promise<Task>;
+    createBoardTask(boardId: string, data: CreateBoardTaskData): Promise<CreatedBoardTask>;
     /** Attach an existing project task to a board (no new task is created). */
     addExistingTaskToBoard(boardId: string, data: AddExistingTaskData): Promise<Task>;
     /** Move a task to a different column on the same board. */

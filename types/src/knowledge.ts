@@ -1,0 +1,214 @@
+import type { ObjectId } from './common';
+import type { PublicUser } from './user';
+
+/**
+ * How AI receives an item: `instruction` items are always loaded, `reference`
+ * items are found by search when needed.
+ */
+export type KnowledgeClass = 'instruction' | 'reference';
+
+/** Whether an item's content has been confirmed by someone allowed to verify. */
+export type KnowledgeStatus = 'draft' | 'verified' | 'needsReview';
+
+/** Who can read an item. Always includes `creator`. */
+export type KnowledgeVisibility = ('creator' | 'reviewer')[];
+
+/** Whether an item belongs to one project or to the workspace itself, which shares it with projects as references. */
+export type KnowledgeScope = 'project' | 'workspace';
+
+/**
+ * Which projects hold a reference to a workspace item: `all` of the
+ * workspace's projects (including ones created later), the `selected` ones, or
+ * `none` (it is seen only in the workspace's own Knowledge view).
+ */
+export type KnowledgeShareMode = 'all' | 'selected' | 'none';
+
+/** An item's document and the Markdown generated from it. */
+/** How far a document's Markdown rendition can be trusted. */
+export type KnowledgeMarkdownGrade = 'high' | 'medium' | 'low' | 'none';
+
+/**
+ * What a Markdown rendition was made from: the upload's own Markdown, a
+ * tagged PDF's structure tree, or paragraphs guessed from the page layout.
+ */
+export type KnowledgeMarkdownSource = 'markdown' | 'tagged' | 'layout';
+
+/** What the document pipeline noticed while writing a rendition. */
+export type KnowledgeMarkdownWarning =
+  | 'untagged'
+  | 'unusableStructure'
+  | 'partialStructure'
+  | 'columnsSuspected'
+  | 'tablesSimplified'
+  | 'figuresOmitted'
+  | 'truncated'
+  | 'noText';
+
+/** The document pipeline's report on a document's Markdown rendition. */
+export interface KnowledgeMarkdownReport {
+  grade: KnowledgeMarkdownGrade;
+  source: KnowledgeMarkdownSource | null;
+  warnings: KnowledgeMarkdownWarning[];
+  chars: number;
+  headings: number;
+  tables: number;
+  figures: number;
+  /** The rendition was cut at the pipeline's size limit. */
+  truncated: boolean;
+}
+
+/** What importing a file's Markdown rendition into its item would do. */
+export interface KnowledgeImportPreview {
+  available: boolean;
+  /** Why there is nothing to import, when `available` is false. */
+  reason?: 'noFile' | 'notDocument' | 'noText' | 'notConverted';
+  report?: KnowledgeMarkdownReport;
+  /** The Markdown that would become the item's text. */
+  markdown?: string;
+  blockCount?: number;
+  /** What did not fit an item's limits and would be left out. */
+  cutOff?: { markdown: boolean; blocks: boolean };
+  /** Whether the item already holds exactly this rendition. */
+  current?: boolean;
+  textConverter?: string | null;
+}
+
+export interface KnowledgeContent {
+  /** The block editor's document. Opaque to the API. */
+  blocks: Record<string, unknown>[];
+  /** Markdown generated from `blocks`; what search and AI read. */
+  markdown: string;
+}
+
+/**
+ * A knowledge item as it appears in a list: everything except its content.
+ */
+export interface KnowledgeItemSummary {
+  /** Unique identifier */
+  id: ObjectId;
+  /** Workspace the item belongs to */
+  workspaceId: ObjectId;
+  /** Project the item belongs to; null for workspace-level knowledge */
+  projectId: ObjectId | null;
+  /** `workspace` when the item belongs to the workspace itself (`projectId` is null) */
+  scope: KnowledgeScope;
+  /** Item title */
+  title: string;
+  /** Stable identifier within the project, derived from the first title */
+  slug: string;
+  knowledgeClass: KnowledgeClass;
+  visibility: KnowledgeVisibility;
+  status: KnowledgeStatus;
+  /** Free-form tags saying what the item applies to */
+  appliesTo: string[];
+  /** User answerable for the item */
+  ownerId: ObjectId;
+  /** User who created the item */
+  creatorId: ObjectId;
+  /** Public profile of the owner (the id if the profile could not be loaded) */
+  owner?: PublicUser | ObjectId;
+  /** Public profile of the creator (the id if the profile could not be loaded) */
+  creator?: PublicUser | ObjectId;
+  /** ISO date the item is due for review, if set */
+  reviewBy: string | null;
+  /** ISO date the item was last verified */
+  verifiedAt: string | null;
+  /** User who last verified the item */
+  verifiedById: ObjectId | null;
+  /** Order among Instruction items; lower loads first */
+  rank: number;
+  /** The item's inheritance record: its chain up to the project and workspace */
+  inheritanceId?: ObjectId | null;
+  /** Set on an item promoted from a document asset; its body mirrors that document and cannot be edited */
+  sourceAssetId?: ObjectId | null;
+  /** ISO date the source asset was deleted. The item keeps its last text. */
+  sourceDetachedAt?: string | null;
+  /** The source asset's name, when it still exists */
+  sourceAsset?: {
+    id: ObjectId;
+    name: string;
+    status: string;
+    /** 'image', 'video', 'document'… which viewer shows it. */
+    mediaType?: string;
+    /** The sides that can open the file. The item is never visible to a side the file is not. */
+    visibility?: string[];
+    /** The file's Markdown rendition report, when the document pipeline wrote one. */
+    markdown?: KnowledgeMarkdownReport | null;
+  } | null;
+  /**
+   * On an item that wraps a file: what its text was read from the file with.
+   * `pdftotext` is the plain extracted text; the others are the sources of a
+   * Markdown rendition.
+   */
+  textConverter?: 'pdftotext' | KnowledgeMarkdownSource | null;
+  /**
+   * On an item that wraps a file: which of its two renditions the item is for
+   * its readers, the file itself or the text read from it. The other is secondary.
+   */
+  primaryDocument?: 'file' | 'text';
+  /** On an item that wraps a file: whether the original file is discussed in Knowledge. */
+  discussionEnabled?: boolean;
+  /** The item's own discussions, one chat per side, once each has been opened. */
+  chats?: { creator?: ObjectId; reviewer?: ObjectId } | null;
+  /** Workspace items only: which projects hold a reference to the item. */
+  shareMode?: KnowledgeShareMode;
+  /** Workspace items only: the projects whose reference still follows the item. */
+  sharedProjectIds?: ObjectId[];
+  /** Workspace items only: projects may not break their reference off. */
+  shareRequired?: boolean;
+  /**
+   * Set on a reference: a project item that is a copy of a workspace item
+   * shared with the project. It is locked while it follows that original.
+   */
+  sourceItemId?: ObjectId | null;
+  /** ISO date the project broke the reference off to edit its own copy; null while it follows the original. */
+  sourceItemDetachedAt?: string | null;
+  /** On a broken-off copy: ISO date the original's title or content last changed after the break. */
+  sourceChangedAt?: string | null;
+  /** The workspace original a reference came from, when it still exists. */
+  sourceItem?: { id: ObjectId; title: string; shareRequired: boolean } | null;
+  /** The revision the item's content is now. Send it back as `baseRevisionId` when saving an edit. */
+  currentRevisionId?: ObjectId | null;
+  /** The revision that was last verified. */
+  verifiedRevisionId?: ObjectId | null;
+  /** How many revisions the item has had. */
+  revisionCount?: number;
+  /** How many numbered releases the item has had. */
+  releaseCount?: number;
+  /** The item's latest release, when it has one. */
+  latestRelease?: { id: ObjectId; number: number; revisionId: ObjectId; note: string | null; createdAt: string } | null;
+  /** The users following the item. */
+  followers?: ObjectId[];
+  /** ISO date */
+  createdAt: string;
+  /** ISO date */
+  updatedAt: string;
+}
+
+/** A numbered release of a knowledge item: one of its revisions, stamped. */
+export interface KnowledgeItemRelease {
+  id: ObjectId;
+  itemId: ObjectId;
+  /** 1, 2, 3… within the item. */
+  number: number;
+  /** The revision that was released. */
+  revisionId: ObjectId;
+  /** What the release is, in the releaser's words. */
+  note: string | null;
+  releasedById: ObjectId | null;
+  /** Public profile of who released it (the id if the profile could not be loaded). */
+  releasedBy?: PublicUser | ObjectId | null;
+  /** On a reference: the workspace original's release this one follows. */
+  sourceReleaseId?: ObjectId | null;
+  /** ISO date */
+  createdAt: string;
+}
+
+/**
+ * A knowledge item with its content.
+ */
+export interface KnowledgeItem extends KnowledgeItemSummary {
+  content: KnowledgeContent;
+  /** The condensed rendition written for AI, when one exists */
+  aiBrief?: string | null;
+}

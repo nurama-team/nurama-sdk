@@ -84,6 +84,50 @@ export default function createAiMethods(client) {
             });
         },
         /**
+         * "Check with Nu": ask which task drafts repeat a task already on the
+         * project's boards. Nu compares meaning, so it can match tasks that
+         * share no words; each match comes with a one-line reason. Billed, and
+         * available only where task generation's "check for duplicates" setting
+         * is on. For a free match on wording, use `board.getSimilarTasks`.
+         */
+        async checkTaskDuplicates(data) {
+            if (!data?.workspaceId)
+                throw new Error('workspaceId is required.');
+            if (!data?.projectId)
+                throw new Error('projectId is required.');
+            if (!Array.isArray(data?.tasks) || data.tasks.length === 0) {
+                throw new Error('tasks is required and must contain at least one draft.');
+            }
+            return client._request({
+                endpoint: '/v1/ai/task-duplicate-check',
+                method: 'POST',
+                body: data,
+                sendJWT: true,
+            });
+        },
+        /**
+         * "Merge with Nu": ask Nu to fold a draft task into an existing task's
+         * description. Returns a proposal and changes nothing — show it to the
+         * user and apply it with `task.updateTaskDetails`. Billed, and available
+         * only where task generation's "manage duplicates" setting is on.
+         */
+        async mergeTaskDraft(data) {
+            if (!data?.workspaceId)
+                throw new Error('workspaceId is required.');
+            if (!data?.projectId)
+                throw new Error('projectId is required.');
+            if (!data?.taskId)
+                throw new Error('taskId is required.');
+            if (!data?.draft?.subject)
+                throw new Error('draft.subject is required.');
+            return client._request({
+                endpoint: '/v1/ai/task-merge',
+                method: 'POST',
+                body: data,
+                sendJWT: true,
+            });
+        },
+        /**
          * Convert a chat message into one or more board-task drafts. The
          * frontend opens the EnhancedTaskCreatorModal in a loading state, calls
          * this method, and seeds the modal's draft list from the response's

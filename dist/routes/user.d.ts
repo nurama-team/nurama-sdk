@@ -84,6 +84,12 @@ export default function createUserMethods(client: NuramaClient): {
      */
     markSeen(element: string): Promise<User>;
     /**
+     * Accept the current Terms of Service and Privacy Policy. Only the current version (`Config.terms.version`) is
+     * accepted; an older one fails with `termsVersionOutdated`. Returns the updated user.
+     * @param {string} version - The version the user was shown.
+     */
+    acceptTerms(version: string): Promise<User>;
+    /**
      * Remove one-time UI elements from the current user's `hasSeen` so they
      * display again. Pass specific element keys, or omit to clear ALL.
      * Returns the updated user.

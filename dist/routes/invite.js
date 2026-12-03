@@ -71,6 +71,20 @@ export default function createInviteMethods(client) {
                 sendJWT: true,
             });
         },
+        /**
+         * Ask the inviter for a new invite: this one expired (`renewal`), or the signed-in user has a different address
+         * (`address`). Public, so it works before signing in; sends the JWT when there is one. At most one email per
+         * invite a day.
+         */
+        async requestNewInvite(inviteId) {
+            if (!inviteId)
+                throw new Error('inviteId is required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/invites/${inviteId}/request`,
+                sendJWT: 'optional',
+            });
+        },
         /** Re-send a pending invite email (does not extend or reissue the token). */
         async resendInvite(inviteId) {
             if (!inviteId)

@@ -1,11 +1,12 @@
 import type { Asset } from './asset';
 import type { ChatMessage } from './chat';
 import type { Task } from './task';
+import type { KnowledgeItemSummary } from './knowledge';
 import type { PaginatedResult } from './pagination';
 /**
  * Content types that can be searched in a project.
  */
-export type SearchContentType = 'asset' | 'chatMessage' | 'task';
+export type SearchContentType = 'asset' | 'chatMessage' | 'task' | 'knowledgeItem';
 /**
  * Sort order for search results.
  * - `relevance` (default): ts_rank score descending, then createdAt desc.
@@ -43,6 +44,7 @@ export interface SearchProjectParams {
  * - `asset`  → Asset with `creator`, `publisher`, `inheritance`, flat `tags[]`.
  * - `chatMessage` → ChatMessage with author, mentions, attachments, replyTo, etc.
  * - `task`  → Task with `creator`, `assignedTo`, `project`, `origin`, `relatedTo`, `inheritance`.
+ * - `knowledgeItem` → KnowledgeItemSummary (no document body) with `owner` and `creator`.
  */
 export interface SearchResult {
     /** UUID of the matched record. */
@@ -62,7 +64,7 @@ export interface SearchResult {
     /** ts_rank score; higher = better match. */
     relevance: number;
     /** Fully-populated record, shaped per the content type's list view. */
-    record: Asset | ChatMessage | Task | null;
+    record: Asset | ChatMessage | Task | KnowledgeItemSummary | null;
 }
 /**
  * Paginated response from GET /v1/projects/:projectId/search.

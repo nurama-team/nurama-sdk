@@ -26,6 +26,41 @@ export type PaginatedInvitesResponse = PaginatedResponse<Invite> | {
     inviter: Invite[];
     invitee: Invite[];
 } | Invite[];
+/** What `getInviteById` returns: the invite as its link shows it, to anyone who has the link. */
+export interface PublicInviteResource {
+    id: string;
+    name: string;
+    slug?: string;
+    color?: string;
+    logo?: unknown;
+    /** A project's workspace. */
+    workspaceId?: string;
+    workspace?: PublicInviteResource | null;
+}
+export interface PublicInvite {
+    id: string;
+    inviterId: string;
+    /** The inviter's public profile (or their id if they've gone). */
+    inviter?: {
+        id: string;
+        displayName?: string;
+        firstName?: string;
+        lastName?: string;
+        color?: string;
+        avatar?: unknown;
+    } | string;
+    inviteeEmail: string;
+    resourceId: string;
+    resourceType: 'workspace' | 'project';
+    resource: PublicInviteResource | null;
+    role: string;
+    additionalRoles: string[];
+    expires: string;
+    /** An active invite past `expires` (status stays `active`). */
+    expired: boolean;
+    status: 'active' | 'accepted' | 'cancelled';
+    createdAt?: number;
+}
 export type AcceptInviteResponse = {
     membership: Membership;
     invite: Invite;
@@ -55,6 +90,14 @@ export default function createInviteMethods(client: NuramaClient): {
     getInvitesForResource(resourceId: string, params?: GetInvitesToResourceParams): Promise<InviteResponse[]>;
     /** Accept an invite for the authenticated user. Creates the membership. */
     acceptInvite(inviteId: string): Promise<AcceptInviteResponse>;
+    /**
+     * Ask the inviter for a new invite: this one expired (`renewal`), or the signed-in user has a different address
+     * (`address`). Public, so it works before signing in; sends the JWT when there is one. At most one email per
+     * invite a day.
+     */
+    requestNewInvite(inviteId: string): Promise<{
+        kind: "renewal" | "address";
+    }>;
     /** Re-send a pending invite email (does not extend or reissue the token). */
     resendInvite(inviteId: string): Promise<InviteResponse>;
 };

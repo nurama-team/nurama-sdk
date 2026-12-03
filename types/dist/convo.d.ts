@@ -1,5 +1,6 @@
 import { File } from './asset';
 import { PublicUser } from './user';
+import type { PossibleDuplicateTask } from './board';
 /**
  * Convo (Video/Audio Chat) Types
  */
@@ -132,6 +133,8 @@ export interface ConvoSuggestedTask {
     boardId?: string;
     /** A column on that board, when one clearly fits. */
     columnId?: string;
+    /** Existing tasks Nu judged this one to repeat, where task generation checks for duplicates. */
+    possibleDuplicates?: PossibleDuplicateTask[];
 }
 export interface Convo {
     id: string;
@@ -287,6 +290,16 @@ export interface ConvoArtifactPlaybackResponse {
     url?: string;
     /** Recording only. Lifetime of `url` in seconds. */
     expiresIn?: number;
+    /**
+     * Recording only. The processed HLS stream (a master playlist), once the
+     * recording has been through the video pipeline. Prefer it: the original at
+     * `url` is a fragmented MP4 a browser must walk end to end before it plays.
+     * Null until processing finishes, and for recordings kept before they were
+     * processed.
+     */
+    streamUrl?: string | null;
+    /** Recording only. True while the stream is still being made; `url` plays meanwhile. */
+    processing?: boolean;
     /** Recording only. */
     durationSeconds?: number;
     /**

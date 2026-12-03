@@ -4682,6 +4682,19 @@
         });
       },
       /**
+       * Accept the current Terms of Service and Privacy Policy. Only the current version (`Config.terms.version`) is
+       * accepted; an older one fails with `termsVersionOutdated`. Returns the updated user.
+       * @param {string} version - The version the user was shown.
+       */
+      async acceptTerms(version) {
+        return client._request({
+          method: "POST",
+          endpoint: "/v1/users/accept-terms",
+          body: { version },
+          sendJWT: true
+        });
+      },
+      /**
        * Remove one-time UI elements from the current user's `hasSeen` so they
        * display again. Pass specific element keys, or omit to clear ALL.
        * Returns the updated user.
@@ -4745,6 +4758,18 @@
           endpoint: "/v1/workspaces",
           method: "POST",
           body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * Record that the workspace's owner has been through first-run onboarding (create the first project, Getting
+       * Started), so it isn't run again. Idempotent. Returns the workspace with `onboardedAt` set.
+       * @param {string} workspaceId
+       */
+      async markOnboarded(workspaceId) {
+        return client._request({
+          endpoint: `/v1/workspaces/${workspaceId}/onboarded`,
+          method: "POST",
           sendJWT: true
         });
       },
@@ -8021,6 +8046,29 @@
           sendJWT: true
         });
       },
+      // --- Mentionable Knowledge items ---
+      /**
+       * Lists the Knowledge Base items that can be mentioned in a chat
+       * (`{{knowledgeMention:itemId}}`): the non-draft items of the chat's project and of
+       * its workspace, narrowed in a topic or submission chat to what the chat's audience
+       * may read. The project is resolved from the chat exactly as for
+       * `getMentionableSubmissions`; chats without a project return an empty page.
+       * Knowledge is a dark feature: the API answers 404 `featureNotAvailable` outside its
+       * audience.
+       * @param {string} chatId - The ID of the chat.
+       * @param {GetMentionableKnowledgeParams} [params] - Optional title filter and paging.
+       * @returns {Promise<PaginatedResponse<MentionableKnowledgeItem>>} A paginated list of items.
+       * @throws {Error} 'chatId is required.' when `chatId` is falsy.
+       */
+      async getMentionableKnowledge(chatId, params) {
+        if (!chatId) throw new Error("chatId is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/chats/${chatId}/mentionable/knowledge`,
+          params,
+          sendJWT: true
+        });
+      },
       // --- Mentionable Public collections ---
       /**
        * Lists the active public releases (share links) owned by a chat's project that can
@@ -8296,6 +8344,19 @@
           method: "POST",
           endpoint: `/v1/invites/accept/${inviteId}`,
           sendJWT: true
+        });
+      },
+      /**
+       * Ask the inviter for a new invite: this one expired (`renewal`), or the signed-in user has a different address
+       * (`address`). Public, so it works before signing in; sends the JWT when there is one. At most one email per
+       * invite a day.
+       */
+      async requestNewInvite(inviteId) {
+        if (!inviteId) throw new Error("inviteId is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/invites/${inviteId}/request`,
+          sendJWT: "optional"
         });
       },
       /** Re-send a pending invite email (does not extend or reissue the token). */
@@ -9659,6 +9720,136 @@
     };
   }
 
+  // src/routes/canvasLayout.ts
+  function createCanvasLayoutMethods(client) {
+    return {
+      /**
+       * Opens a project side's canvas, creating it the first time.
+       * @param {string} projectId - The project.
+       * @param {CanvasLayoutSide} visibility - `creator` for the Creator Canvas, `reviewer` for the Reviewer Canvas.
+       * @returns {Promise<CanvasLayoutResponse>} The canvas, its layout items, and what the caller may do on it.
+       */
+      async getProjectCanvasLayout(projectId, visibility) {
+        if (!projectId) throw new Error("Project ID is required.");
+        if (!visibility) throw new Error("Visibility is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/canvas-layouts/project/${projectId}/${visibility}`,
+          sendJWT: true
+        });
+      },
+      /**
+       * Gets a canvas and everything placed on it.
+       * @param {string} canvasLayoutId - The canvas.
+       * @returns {Promise<CanvasLayoutResponse>} The canvas, its layout items, and what the caller may do on it.
+       */
+      async getCanvasLayout(canvasLayoutId) {
+        if (!canvasLayoutId) throw new Error("Canvas layout ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/canvas-layouts/${canvasLayoutId}`,
+          sendJWT: true
+        });
+      },
+      /**
+       * Lists every asset on a canvas, in the shape every asset listing returns.
+       * @param {string} canvasLayoutId - The canvas.
+       * @param {CanvasLayoutAssetsParams} [params] - Optional search and filters.
+       * @returns {Promise<CanvasLayoutAssetsResponse>} One page holding the whole canvas.
+       */
+      async getCanvasLayoutAssets(canvasLayoutId, params) {
+        if (!canvasLayoutId) throw new Error("Canvas layout ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/canvas-layouts/${canvasLayoutId}/assets`,
+          params,
+          sendJWT: true
+        });
+      },
+      /**
+       * Puts assets on a canvas. Each gets a tile, placed as one block beside
+       * what is already there or at `at`. Anything not added is in `skipped`.
+       * @param {string} canvasLayoutId - The canvas.
+       * @param {AddCanvasLayoutAssetsData} data - The assets' file-system entries, and optionally where to put them.
+       * @returns {Promise<AddCanvasLayoutAssetsResponse>} The tiles created and what was skipped.
+       */
+      async addCanvasLayoutAssets(canvasLayoutId, data) {
+        if (!canvasLayoutId) throw new Error("Canvas layout ID is required.");
+        if (!data?.fileSystemIds?.length && !data?.assetIds?.length) {
+          throw new Error("At least one file system ID or asset ID is required.");
+        }
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/canvas-layouts/${canvasLayoutId}/assets`,
+          body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * Takes tiles off a canvas. The assets are untouched and no placeholder is left.
+       * @param {string} canvasLayoutId - The canvas.
+       * @param {string[]} itemIds - The layout items to remove.
+       * @returns {Promise<RemoveCanvasLayoutItemsResponse>} The items removed.
+       */
+      async removeCanvasLayoutAssets(canvasLayoutId, itemIds) {
+        if (!canvasLayoutId) throw new Error("Canvas layout ID is required.");
+        if (!itemIds?.length) throw new Error("At least one item ID is required.");
+        return client._request({
+          method: "DELETE",
+          endpoint: `/v1/canvas-layouts/${canvasLayoutId}/assets`,
+          body: { itemIds },
+          sendJWT: true
+        });
+      },
+      /**
+       * Clears the placeholders left by assets deleted or unpublished elsewhere.
+       * @param {string} canvasLayoutId - The canvas.
+       * @param {string[]} [itemIds] - The placeholders to clear. Absent: all of them.
+       * @returns {Promise<RemoveCanvasLayoutItemsResponse>} The placeholders removed.
+       */
+      async clearCanvasLayoutPlaceholders(canvasLayoutId, itemIds) {
+        if (!canvasLayoutId) throw new Error("Canvas layout ID is required.");
+        return client._request({
+          method: "DELETE",
+          endpoint: `/v1/canvas-layouts/${canvasLayoutId}/placeholders`,
+          body: itemIds?.length ? { itemIds } : {},
+          sendJWT: true
+        });
+      },
+      /**
+       * Applies a batch of layout changes: move, resize, restack, caption.
+       * @param {string} canvasLayoutId - The canvas.
+       * @param {CanvasLayoutOp[]} ops - The changes, applied in order in one transaction.
+       * @returns {Promise<CanvasLayoutOpsResponse>} One result per change and the canvas's new revision.
+       */
+      async applyCanvasLayoutOps(canvasLayoutId, ops) {
+        if (!canvasLayoutId) throw new Error("Canvas layout ID is required.");
+        if (!ops?.length) throw new Error("At least one change is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/canvas-layouts/${canvasLayoutId}/ops`,
+          body: { ops },
+          sendJWT: true
+        });
+      },
+      /**
+       * Renames a canvas or changes its settings.
+       * @param {string} canvasLayoutId - The canvas.
+       * @param {UpdateCanvasLayoutData} data - The name and/or settings to set.
+       * @returns {Promise<{ canvas: CanvasLayout }>} The updated canvas.
+       */
+      async updateCanvasLayout(canvasLayoutId, data) {
+        if (!canvasLayoutId) throw new Error("Canvas layout ID is required.");
+        return client._request({
+          method: "PATCH",
+          endpoint: `/v1/canvas-layouts/${canvasLayoutId}`,
+          body: data,
+          sendJWT: true
+        });
+      }
+    };
+  }
+
   // src/routes/userFeed.ts
   function createUserFeedMethods(client) {
     return {
@@ -10839,6 +11030,22 @@
         });
       },
       /**
+       * Duplicate detection for task creation: the tasks already on the
+       * project's boards whose title looks like `subject`, best match first.
+       * Matches on stemmed words and spelling, with no AI. Searches every
+       * board the caller can see. Advisory — creating a task is never blocked.
+       */
+      async getSimilarTasks(projectId, params) {
+        if (!projectId) throw new Error("projectId is required.");
+        if (!params?.subject) throw new Error("subject is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/boards/project/${projectId}/similar-tasks`,
+          params,
+          sendJWT: true
+        });
+      },
+      /**
        * List every task in a project across all boards. Use `boardId:
        * 'unassigned'` to fetch only tasks not yet placed on a board.
        */
@@ -10954,6 +11161,9 @@
        * Create a task directly on a board. When `announce` is supplied the
        * server also posts a Nu reply in the named chat threaded under the
        * given message, with this task linked via TaskRelation.
+       *
+       * The returned task carries `similarTasks`: existing tasks it looks
+       * like. To warn before creating, call `getSimilarTasks` first.
        */
       async createBoardTask(boardId, data) {
         if (!boardId) throw new Error("boardId is required.");
@@ -11043,6 +11253,221 @@
         return client._request({
           method: "PUT",
           endpoint: `/v1/boards/${boardId}/unfollow`,
+          sendJWT: true
+        });
+      }
+    };
+  }
+
+  // src/routes/knowledge.ts
+  function createKnowledgeMethods(client) {
+    return {
+      /**
+       * Creates a knowledge item in a project, or in a workspace when
+       * `workspaceId` is given instead of `projectId`.
+       * @param {CreateKnowledgeItemData} data - The item to create.
+       * @returns {Promise<KnowledgeItem>} The created item.
+       */
+      async createItem(data) {
+        if (!data.projectId === !data.workspaceId) throw new Error("Exactly one of project ID and workspace ID is required.");
+        if (!data.title) throw new Error("Title is required.");
+        return client._request({
+          method: "POST",
+          endpoint: "/v1/knowledge",
+          body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * Promotes a project document to a Reference knowledge item that wraps it.
+       * The item carries the document's extracted text and follows the asset:
+       * its body cannot be edited, and is read again when the file is replaced.
+       * @param {PromoteAssetToKnowledgeData} data - The asset and where its item goes.
+       * @returns {Promise<KnowledgeItem>} The created item.
+       */
+      async promoteAsset(data) {
+        if (!data.assetId) throw new Error("Asset ID is required.");
+        return client._request({
+          method: "POST",
+          endpoint: "/v1/knowledge/promote",
+          body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * Lists the knowledge items the caller may read in a project, without
+       * their content. What the workspace shares with the project is among
+       * them, as reference items (`sourceItemId`). Instruction items come first.
+       * @param {string} projectId - The project.
+       * @param {GetProjectKnowledgeParams} [params] - Optional filters.
+       * @returns {Promise<KnowledgeItemSummary[]>} Item summaries.
+       */
+      async getProjectItems(projectId, params) {
+        if (!projectId) throw new Error("Project ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/knowledge/project/${projectId}`,
+          params,
+          sendJWT: true
+        });
+      },
+      /**
+       * Lists a workspace's own knowledge items, without their content but with
+       * how each is shared. Only for those who manage the workspace's knowledge.
+       * @param {string} workspaceId - The workspace.
+       * @param {GetKnowledgeParams} [params] - Optional filters.
+       * @returns {Promise<KnowledgeItemSummary[]>} Item summaries.
+       */
+      async getWorkspaceItems(workspaceId, params) {
+        if (!workspaceId) throw new Error("Workspace ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/knowledge/workspace/${workspaceId}`,
+          params,
+          sendJWT: true
+        });
+      },
+      /**
+       * Retrieves a knowledge item with its content.
+       * @param {string} knowledgeItemId - The item.
+       * @returns {Promise<KnowledgeItem>} The item.
+       */
+      async getItem(knowledgeItemId) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/knowledge/${knowledgeItemId}`,
+          sendJWT: true
+        });
+      },
+      /**
+       * Updates a knowledge item.
+       * @param {string} knowledgeItemId - The item.
+       * @param {UpdateKnowledgeItemData} data - The fields to change.
+       * @returns {Promise<KnowledgeItem>} The updated item.
+       */
+      async updateItem(knowledgeItemId, data) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "PATCH",
+          endpoint: `/v1/knowledge/${knowledgeItemId}`,
+          body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * Permanently deletes a knowledge item.
+       * @param {string} knowledgeItemId - The item.
+       * @returns {Promise<void>}
+       */
+      async deleteItem(knowledgeItemId) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "DELETE",
+          endpoint: `/v1/knowledge/${knowledgeItemId}`,
+          sendJWT: true
+        });
+      },
+      /**
+       * Lists an item's numbered releases, newest first.
+       * @param {string} knowledgeItemId - The item.
+       * @returns {Promise<KnowledgeItemRelease[]>} Its releases.
+       */
+      async getReleases(knowledgeItemId) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/releases`,
+          sendJWT: true
+        });
+      },
+      /**
+       * Stamps the item's current content as its next numbered release. Its
+       * project's feed shows the release and its followers are told. Refused
+       * (409) when nothing has changed since the last release.
+       * @param {string} knowledgeItemId - The item.
+       * @param {{ note?: string }} [data] - What the release is.
+       * @returns {Promise<KnowledgeItemRelease>} The release.
+       */
+      async createRelease(knowledgeItemId, data = {}) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/releases`,
+          body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * Opens an item's own discussion for one side: the chat is made the first
+       * time that side asks for it. Messages are then read and posted through
+       * the chat routes with the returned chat's id. It is a separate
+       * conversation from the chats of a file the item wraps.
+       * @param {string} knowledgeItemId - The item.
+       * @param {'creator'|'reviewer'} visibility - The side.
+       * @returns {Promise<Chat>} The chat (`topicType: 'knowledgeItem'`).
+       */
+      async getItemChat(knowledgeItemId, visibility) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/chat/${visibility}`,
+          sendJWT: true
+        });
+      },
+      /**
+       * What importing the Markdown rendition of the file an item wraps would
+       * do: the rendition, its grade and warnings, and what would be cut off.
+       * @param {string} knowledgeItemId - The item.
+       * @returns {Promise<KnowledgeImportPreview>} `available: false` with a reason when there is nothing to import.
+       */
+      async getImportPreview(knowledgeItemId) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/import`,
+          sendJWT: true
+        });
+      },
+      /**
+       * Replaces an item's text with the Markdown rendition of the file it wraps.
+       * @param {string} knowledgeItemId - The item.
+       * @param {{ makePrimary?: boolean }} [options] - `makePrimary` makes the text the
+       *   item's primary document; left out, a rendition graded `high` becomes primary.
+       * @returns {Promise<KnowledgeItem>} The updated item.
+       */
+      async importMarkdown(knowledgeItemId, options = {}) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/import`,
+          body: options,
+          sendJWT: true
+        });
+      },
+      /**
+       * Follows an item: the caller is told when it is changed or released.
+       * @param {string} knowledgeItemId - The item.
+       * @returns {Promise<KnowledgeItem>} The item, with the caller among its followers.
+       */
+      async followItem(knowledgeItemId) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "PUT",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/follow`,
+          sendJWT: true
+        });
+      },
+      /**
+       * Stops following an item.
+       * @param {string} knowledgeItemId - The item.
+       * @returns {Promise<KnowledgeItem>} The item.
+       */
+      async unfollowItem(knowledgeItemId) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "PUT",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/unfollow`,
           sendJWT: true
         });
       }
@@ -11362,6 +11787,44 @@
         if (!data?.toneId) throw new Error("toneId is required.");
         return client._request({
           endpoint: "/v1/ai/polish",
+          method: "POST",
+          body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * "Check with Nu": ask which task drafts repeat a task already on the
+       * project's boards. Nu compares meaning, so it can match tasks that
+       * share no words; each match comes with a one-line reason. Billed, and
+       * available only where task generation's "check for duplicates" setting
+       * is on. For a free match on wording, use `board.getSimilarTasks`.
+       */
+      async checkTaskDuplicates(data) {
+        if (!data?.workspaceId) throw new Error("workspaceId is required.");
+        if (!data?.projectId) throw new Error("projectId is required.");
+        if (!Array.isArray(data?.tasks) || data.tasks.length === 0) {
+          throw new Error("tasks is required and must contain at least one draft.");
+        }
+        return client._request({
+          endpoint: "/v1/ai/task-duplicate-check",
+          method: "POST",
+          body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * "Merge with Nu": ask Nu to fold a draft task into an existing task's
+       * description. Returns a proposal and changes nothing — show it to the
+       * user and apply it with `task.updateTaskDetails`. Billed, and available
+       * only where task generation's "manage duplicates" setting is on.
+       */
+      async mergeTaskDraft(data) {
+        if (!data?.workspaceId) throw new Error("workspaceId is required.");
+        if (!data?.projectId) throw new Error("projectId is required.");
+        if (!data?.taskId) throw new Error("taskId is required.");
+        if (!data?.draft?.subject) throw new Error("draft.subject is required.");
+        return client._request({
+          endpoint: "/v1/ai/task-merge",
           method: "POST",
           body: data,
           sendJWT: true
@@ -11989,10 +12452,10 @@
 
   // src/version.ts
   var SDK_VERSION = {
-    version: "1.4.11",
-    buildTimestamp: "2026-11-22T08:11:20.608Z",
-    buildHash: "55f20b332cb73a8bba18ba6d657e649e",
-    gitCommit: "1a975ed",
+    version: "1.4.12",
+    buildTimestamp: "2026-12-03T07:15:59.073Z",
+    buildHash: "0ce03dc0a709830e49e4bdf5b361d5f6",
+    gitCommit: "c0f7636",
     dirty: false
   };
 
@@ -12073,6 +12536,7 @@
       this.version = createVersionMethods(this);
       this.config = createConfigMethods(this);
       this.tag = createTagMethods(this);
+      this.canvasLayout = createCanvasLayoutMethods(this);
       this.userFeed = createUserFeedMethods(this);
       this.public = createPublicMethods(this);
       this.settings = createSettingsMethods(this);
@@ -12080,6 +12544,7 @@
       this.shortlink = createShortLinkMethods(this);
       this.convo = createConvoMethods(this);
       this.board = createBoardMethods(this);
+      this.knowledge = createKnowledgeMethods(this);
       this.taskRelation = createTaskRelationMethods(this);
       this.bot = createBotMethods(this);
       this.ai = createAiMethods(this);

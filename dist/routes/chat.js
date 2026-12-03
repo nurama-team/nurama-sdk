@@ -784,6 +784,30 @@ export default function createChatMethods(client) {
                 sendJWT: true,
             });
         },
+        // --- Mentionable Knowledge items ---
+        /**
+         * Lists the Knowledge Base items that can be mentioned in a chat
+         * (`{{knowledgeMention:itemId}}`): the non-draft items of the chat's project and of
+         * its workspace, narrowed in a topic or submission chat to what the chat's audience
+         * may read. The project is resolved from the chat exactly as for
+         * `getMentionableSubmissions`; chats without a project return an empty page.
+         * Knowledge is a dark feature: the API answers 404 `featureNotAvailable` outside its
+         * audience.
+         * @param {string} chatId - The ID of the chat.
+         * @param {GetMentionableKnowledgeParams} [params] - Optional title filter and paging.
+         * @returns {Promise<PaginatedResponse<MentionableKnowledgeItem>>} A paginated list of items.
+         * @throws {Error} 'chatId is required.' when `chatId` is falsy.
+         */
+        async getMentionableKnowledge(chatId, params) {
+            if (!chatId)
+                throw new Error('chatId is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/chats/${chatId}/mentionable/knowledge`,
+                params: params,
+                sendJWT: true,
+            });
+        },
         // --- Mentionable Public collections ---
         /**
          * Lists the active public releases (share links) owned by a chat's project that can

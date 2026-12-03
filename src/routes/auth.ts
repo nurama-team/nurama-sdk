@@ -21,6 +21,10 @@ import {
 export interface RegisterUserData
   extends Pick<User, "firstName" | "lastName" | "email"> {
   password: string;
+  /** The sign-up form's terms checkbox. Required: the API refuses a registration without it. */
+  acceptedTerms: true;
+  /** The version of the terms the form showed (`Config.terms.version`). Any other than the current one is refused with `termsVersionOutdated`. */
+  termsVersion?: string;
 }
 export interface LoginCredentials {
   login: string;

@@ -25,6 +25,8 @@ export type TokenScope =
   | 'projects:write'
   | 'workspaces:read'
   | 'workspaces:write'
+  | 'knowledge:read'
+  | 'knowledge:write'
   | 'convos:read'
   | 'convos:write'
   | 'notifications:read'

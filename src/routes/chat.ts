@@ -257,6 +257,8 @@ export interface CreateMessageData {
     assetMentions?: string[];
     folderMentions?: string[];
     submissionMentions?: string[];
+    /** Knowledge item ids mentioned with `{{knowledgeMention:itemId}}` tokens */
+    knowledgeMentions?: string[];
     publicMentions?: string[];
     taskMentions?: string[];
     quotes?: string[];
@@ -281,6 +283,8 @@ export interface ReviseMessageData {
     assetMentions?: string[];
     folderMentions?: string[];
     submissionMentions?: string[];
+    /** Knowledge item ids mentioned with `{{knowledgeMention:itemId}}` tokens */
+    knowledgeMentions?: string[];
     publicMentions?: string[];
     taskMentions?: string[];
     annotations?: Annotation[];
@@ -365,6 +369,30 @@ export interface GetMentionableSubmissionsParams extends PaginationParams, SortP
 
 export interface GetMentionablePublicsParams extends PaginationParams, SortParams {
     nameSearch?: string;
+}
+
+/** Query parameters for `getMentionableKnowledge`. */
+export interface GetMentionableKnowledgeParams {
+    /** Case-insensitive partial match on the title */
+    nameSearch?: string;
+    page?: number;
+    /** Max 100. Defaults to 20. */
+    limit?: number;
+}
+
+/** Mentionable knowledge item returned by `getMentionableKnowledge`. */
+export interface MentionableKnowledgeItem {
+    id: string;
+    /** Null for an item that belongs to the workspace itself */
+    projectId: string | null;
+    title: string;
+    slug: string;
+    knowledgeClass: 'instruction' | 'reference';
+    status: 'verified' | 'needsReview';
+    visibility: string[];
+    scope: 'project' | 'workspace';
+    /** The opening of the item's text, up to 200 characters */
+    summary: string;
 }
 
 /**
@@ -1223,6 +1251,30 @@ export default function createChatMethods(client: NuramaClient) {
       return client._request({
         method: 'GET',
         endpoint: `/v1/chats/${chatId}/mentionable/submissions`,
+        params: params,
+        sendJWT: true,
+      });
+    },
+
+    // --- Mentionable Knowledge items ---
+    /**
+     * Lists the Knowledge Base items that can be mentioned in a chat
+     * (`{{knowledgeMention:itemId}}`): the non-draft items of the chat's project and of
+     * its workspace, narrowed in a topic or submission chat to what the chat's audience
+     * may read. The project is resolved from the chat exactly as for
+     * `getMentionableSubmissions`; chats without a project return an empty page.
+     * Knowledge is a dark feature: the API answers 404 `featureNotAvailable` outside its
+     * audience.
+     * @param {string} chatId - The ID of the chat.
+     * @param {GetMentionableKnowledgeParams} [params] - Optional title filter and paging.
+     * @returns {Promise<PaginatedResponse<MentionableKnowledgeItem>>} A paginated list of items.
+     * @throws {Error} 'chatId is required.' when `chatId` is falsy.
+     */
+    async getMentionableKnowledge(chatId: string, params?: GetMentionableKnowledgeParams): Promise<PaginatedResponse<MentionableKnowledgeItem>> {
+      if (!chatId) throw new Error('chatId is required.');
+      return client._request({
+        method: 'GET',
+        endpoint: `/v1/chats/${chatId}/mentionable/knowledge`,
         params: params,
         sendJWT: true,
       });

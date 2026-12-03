@@ -30,6 +30,11 @@ export interface Workspace {
     slug?: string;
     status?: 'active' | 'inactive' | 'locked' | 'pendingDelete';
     /**
+     * When the owner went through first-run onboarding on the web or desktop; null until then.
+     * @format int64
+     */
+    onboardedAt?: number | null;
+    /**
      * The timestamp when the workspace was created.
      * @format int64
      */

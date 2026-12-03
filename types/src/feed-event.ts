@@ -19,7 +19,9 @@ export type FeedEventKind =
   | 'public'
   | 'member'
   | 'task'
-  | 'convo';
+  | 'convo'
+  | 'knowledge'
+  | 'knowledgeRelease';
 
 export type FeedVisibility = 'creator' | 'reviewer';
 
@@ -49,6 +51,7 @@ export interface FeedEventChatMessage {
   folderMentions?: Record<string, unknown>[];
   taskMentions?: Record<string, unknown>[];
   submissionMentions?: Record<string, unknown>[];
+  knowledgeMentions?: Array<{ id: string; title: string }>;
   publicMentions?: Record<string, unknown>[];
   attachments?: Record<string, unknown>[];
 }
@@ -201,6 +204,39 @@ export interface FeedEventConvoData {
   summary?: string | null;
 }
 
+/** What a card says about a knowledge item. */
+export interface FeedEventKnowledgeItem {
+  id: ObjectId;
+  title: string;
+  knowledgeClass: 'instruction' | 'reference';
+  /** Shared with the project by the workspace and still following the workspace's version. */
+  fromWorkspace: boolean;
+}
+
+/** One item on a knowledge card. */
+export interface FeedEventKnowledgeRow extends FeedEventKnowledgeItem {
+  /** What first put the item on the card, when it was not a change: created, promoted from a document, or shared by the workspace. */
+  added: 'created' | 'promoted' | 'shared' | null;
+  /** How many changes this person made to the item while the card was open. */
+  changes: number;
+}
+
+/** "X made 3 changes to Brand voice": one person's knowledge activity, built up on one card. */
+export interface FeedEventKnowledgeData {
+  actor: PublicUser | null;
+  items: FeedEventKnowledgeRow[];
+  count: number;
+  /** When the card was last added to (ms). The card itself does not move, so `lastActivityAt` stays when it was opened. */
+  lastChangeAt?: number;
+}
+
+/** "X released Brand voice, release 3". */
+export interface FeedEventKnowledgeReleaseData {
+  actor: PublicUser | null;
+  item: FeedEventKnowledgeItem;
+  release: { id: ObjectId; number: number; note: string | null };
+}
+
 interface FeedEventBase {
   id: ObjectId;
   projectId: ObjectId;
@@ -210,6 +246,8 @@ interface FeedEventBase {
   assetIds: ObjectId[];
   /** Every task the card covers: a task card's rows, a task-chat card's task. */
   taskIds: ObjectId[];
+  /** Every knowledge item the card covers. */
+  knowledgeItemIds?: ObjectId[];
   mediaTypes: string[];
   searchText: string;
   reactions: FeedEventReaction[];
@@ -235,7 +273,9 @@ export type FeedEvent =
   | (FeedEventBase & { kind: 'public'; data: FeedEventPublicData })
   | (FeedEventBase & { kind: 'member'; data: FeedEventMemberData })
   | (FeedEventBase & { kind: 'task'; data: FeedEventTaskData })
-  | (FeedEventBase & { kind: 'convo'; data: FeedEventConvoData });
+  | (FeedEventBase & { kind: 'convo'; data: FeedEventConvoData })
+  | (FeedEventBase & { kind: 'knowledge'; data: FeedEventKnowledgeData })
+  | (FeedEventBase & { kind: 'knowledgeRelease'; data: FeedEventKnowledgeReleaseData });
 
 export interface ListFeedEventsParams {
   kinds?: FeedEventKind[];

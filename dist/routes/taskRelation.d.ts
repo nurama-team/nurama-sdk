@@ -1,5 +1,5 @@
 import NuramaClient from '../NuramaClient.js';
-export type RelationResourceType = 'chat' | 'chatMessage';
+export type RelationResourceType = 'chat' | 'chatMessage' | 'asset' | 'folder' | 'knowledgeItem';
 export interface TaskRelation {
     id: string;
     taskId: string;
@@ -18,6 +18,24 @@ export interface TaskRelation {
         publicId?: string | null;
     } | null;
     asset?: any | null;
+    /** Populated when resourceType is 'folder'. */
+    folder?: {
+        id: string;
+        name: string;
+        slug?: string | null;
+        color?: string | null;
+        visibility?: string | null;
+        basePath?: string | null;
+    } | null;
+    /** Populated when resourceType is 'knowledgeItem'. */
+    knowledgeItem?: {
+        id: string;
+        title: string;
+        slug: string;
+        status: string;
+        visibility: string[];
+        projectId: string | null;
+    } | null;
     submission?: {
         id: string;
         name: string;

@@ -257,7 +257,8 @@ export interface Chat {
   /**
    * The type of resource the chat is about.
    */
-  topicType: 'project' | 'asset' | 'user' | 'public' | 'task';
+  /** `knowledgeItem` is a knowledge item's own discussion. */
+  topicType: 'project' | 'asset' | 'user' | 'public' | 'task' | 'knowledgeItem';
   /**
    * The type of reply the chat is about.
    */

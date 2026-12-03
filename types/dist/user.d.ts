@@ -131,6 +131,20 @@ export interface User {
      */
     linkedAuthProviders?: LinkedAuthProvider[];
     /**
+     * When the user accepted the Terms of Service and Privacy Policy, or null if they haven't (an account made through
+     * Google or Apple starts that way).
+     */
+    termsAcceptedAt?: string | null;
+    /**
+     * The version of the terms accepted. Clients ask again when it isn't the current one (`Config.terms.version`).
+     */
+    termsVersion?: string | null;
+    /**
+     * Only on your own account (`GET /v1/users`): whether you can still start a workspace on the free Try plan, which is
+     * once per account.
+     */
+    tryAvailable?: boolean;
+    /**
      * The timestamp when the user was created.
      * @format int64
      */

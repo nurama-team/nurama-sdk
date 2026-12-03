@@ -2,7 +2,7 @@ import NuramaClient from '../NuramaClient.js';
 import { type UpdateTaskDetailsData, type LinkTaskData } from './board.js';
 import { type Task, // Import Task type
 type PaginatedResult, // Import pagination types
-type CursorPaginatedResult, type TaskLink } from '@nurama/types';
+type CursorPaginatedResult, type TaskLink, type SimilarTask } from '@nurama/types';
 export type PaginatedResponse<T> = (PaginatedResult | CursorPaginatedResult) & {
     results?: T[];
 };
@@ -108,6 +108,8 @@ export interface BulkCreateTaskResult {
     clientId: string;
     status: 'created' | 'error';
     task?: Task;
+    /** Present when `status` is `created`: existing tasks the new one looks like. */
+    similarTasks?: SimilarTask[];
     error?: {
         code: string;
         message: string;

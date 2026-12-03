@@ -12,7 +12,7 @@ export type TokenKind = 'pat' | 'oauthAccess' | 'oauthRefresh' | 'botAccess';
  * adding it here too (or callers fall back to `string` when they
  * accept arbitrary scopes from configuration).
  */
-export type TokenScope = 'chat:read' | 'chat:write' | 'tasks:read' | 'tasks:write' | 'assets:read' | 'assets:write' | 'projects:read' | 'projects:write' | 'workspaces:read' | 'workspaces:write' | 'convos:read' | 'convos:write' | 'notifications:read' | 'notifications:write' | 'ai:use';
+export type TokenScope = 'chat:read' | 'chat:write' | 'tasks:read' | 'tasks:write' | 'assets:read' | 'assets:write' | 'projects:read' | 'projects:write' | 'workspaces:read' | 'workspaces:write' | 'knowledge:read' | 'knowledge:write' | 'convos:read' | 'convos:write' | 'notifications:read' | 'notifications:write' | 'ai:use';
 /**
  * The shape returned by `listTokens` and (without the `token` field)
  * the metadata half of `createToken`. Never includes the raw secret —

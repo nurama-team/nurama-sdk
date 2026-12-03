@@ -100,6 +100,19 @@ export default function createUserMethods(client) {
             });
         },
         /**
+         * Accept the current Terms of Service and Privacy Policy. Only the current version (`Config.terms.version`) is
+         * accepted; an older one fails with `termsVersionOutdated`. Returns the updated user.
+         * @param {string} version - The version the user was shown.
+         */
+        async acceptTerms(version) {
+            return client._request({
+                method: 'POST',
+                endpoint: '/v1/users/accept-terms',
+                body: { version },
+                sendJWT: true,
+            });
+        },
+        /**
          * Remove one-time UI elements from the current user's `hasSeen` so they
          * display again. Pass specific element keys, or omit to clear ALL.
          * Returns the updated user.

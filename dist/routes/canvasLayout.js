@@ -1,0 +1,146 @@
+/**
+ * Canvas Layout methods: a project side's shared board (the Creator Canvas and
+ * the Reviewer Canvas).
+ * @param {NuramaClient} client - The NuramaClient instance.
+ * @returns {object} An object containing the canvas layout methods.
+ */
+export default function createCanvasLayoutMethods(client) {
+    return {
+        /**
+         * Opens a project side's canvas, creating it the first time.
+         * @param {string} projectId - The project.
+         * @param {CanvasLayoutSide} visibility - `creator` for the Creator Canvas, `reviewer` for the Reviewer Canvas.
+         * @returns {Promise<CanvasLayoutResponse>} The canvas, its layout items, and what the caller may do on it.
+         */
+        async getProjectCanvasLayout(projectId, visibility) {
+            if (!projectId)
+                throw new Error('Project ID is required.');
+            if (!visibility)
+                throw new Error('Visibility is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/canvas-layouts/project/${projectId}/${visibility}`,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Gets a canvas and everything placed on it.
+         * @param {string} canvasLayoutId - The canvas.
+         * @returns {Promise<CanvasLayoutResponse>} The canvas, its layout items, and what the caller may do on it.
+         */
+        async getCanvasLayout(canvasLayoutId) {
+            if (!canvasLayoutId)
+                throw new Error('Canvas layout ID is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/canvas-layouts/${canvasLayoutId}`,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Lists every asset on a canvas, in the shape every asset listing returns.
+         * @param {string} canvasLayoutId - The canvas.
+         * @param {CanvasLayoutAssetsParams} [params] - Optional search and filters.
+         * @returns {Promise<CanvasLayoutAssetsResponse>} One page holding the whole canvas.
+         */
+        async getCanvasLayoutAssets(canvasLayoutId, params) {
+            if (!canvasLayoutId)
+                throw new Error('Canvas layout ID is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/canvas-layouts/${canvasLayoutId}/assets`,
+                params,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Puts assets on a canvas. Each gets a tile, placed as one block beside
+         * what is already there or at `at`. Anything not added is in `skipped`.
+         * @param {string} canvasLayoutId - The canvas.
+         * @param {AddCanvasLayoutAssetsData} data - The assets' file-system entries, and optionally where to put them.
+         * @returns {Promise<AddCanvasLayoutAssetsResponse>} The tiles created and what was skipped.
+         */
+        async addCanvasLayoutAssets(canvasLayoutId, data) {
+            if (!canvasLayoutId)
+                throw new Error('Canvas layout ID is required.');
+            if (!data?.fileSystemIds?.length && !data?.assetIds?.length) {
+                throw new Error('At least one file system ID or asset ID is required.');
+            }
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/canvas-layouts/${canvasLayoutId}/assets`,
+                body: data,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Takes tiles off a canvas. The assets are untouched and no placeholder is left.
+         * @param {string} canvasLayoutId - The canvas.
+         * @param {string[]} itemIds - The layout items to remove.
+         * @returns {Promise<RemoveCanvasLayoutItemsResponse>} The items removed.
+         */
+        async removeCanvasLayoutAssets(canvasLayoutId, itemIds) {
+            if (!canvasLayoutId)
+                throw new Error('Canvas layout ID is required.');
+            if (!itemIds?.length)
+                throw new Error('At least one item ID is required.');
+            return client._request({
+                method: 'DELETE',
+                endpoint: `/v1/canvas-layouts/${canvasLayoutId}/assets`,
+                body: { itemIds },
+                sendJWT: true,
+            });
+        },
+        /**
+         * Clears the placeholders left by assets deleted or unpublished elsewhere.
+         * @param {string} canvasLayoutId - The canvas.
+         * @param {string[]} [itemIds] - The placeholders to clear. Absent: all of them.
+         * @returns {Promise<RemoveCanvasLayoutItemsResponse>} The placeholders removed.
+         */
+        async clearCanvasLayoutPlaceholders(canvasLayoutId, itemIds) {
+            if (!canvasLayoutId)
+                throw new Error('Canvas layout ID is required.');
+            return client._request({
+                method: 'DELETE',
+                endpoint: `/v1/canvas-layouts/${canvasLayoutId}/placeholders`,
+                body: itemIds?.length ? { itemIds } : {},
+                sendJWT: true,
+            });
+        },
+        /**
+         * Applies a batch of layout changes: move, resize, restack, caption.
+         * @param {string} canvasLayoutId - The canvas.
+         * @param {CanvasLayoutOp[]} ops - The changes, applied in order in one transaction.
+         * @returns {Promise<CanvasLayoutOpsResponse>} One result per change and the canvas's new revision.
+         */
+        async applyCanvasLayoutOps(canvasLayoutId, ops) {
+            if (!canvasLayoutId)
+                throw new Error('Canvas layout ID is required.');
+            if (!ops?.length)
+                throw new Error('At least one change is required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/canvas-layouts/${canvasLayoutId}/ops`,
+                body: { ops },
+                sendJWT: true,
+            });
+        },
+        /**
+         * Renames a canvas or changes its settings.
+         * @param {string} canvasLayoutId - The canvas.
+         * @param {UpdateCanvasLayoutData} data - The name and/or settings to set.
+         * @returns {Promise<{ canvas: CanvasLayout }>} The updated canvas.
+         */
+        async updateCanvasLayout(canvasLayoutId, data) {
+            if (!canvasLayoutId)
+                throw new Error('Canvas layout ID is required.');
+            return client._request({
+                method: 'PATCH',
+                endpoint: `/v1/canvas-layouts/${canvasLayoutId}`,
+                body: data,
+                sendJWT: true,
+            });
+        },
+    };
+}
+//# sourceMappingURL=canvasLayout.js.map

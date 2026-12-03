@@ -1,4 +1,5 @@
 import NuramaClient from '../NuramaClient.js';
+import type { PossibleDuplicateTask } from '@nurama/types';
 /** One turn of the drafting conversation, as sent back on each request. */
 export interface ComposeWithNuTurn {
     role: 'user' | 'assistant';
@@ -85,6 +86,53 @@ export interface GeneratedTask {
     boardId?: string;
     /** A column on that board, when one clearly fits. */
     columnId?: string;
+    /**
+     * Existing tasks Nu judged this draft to repeat, each with a reason. Only
+     * where the `aiTaskGenerationCheckDuplicates` setting is on, and only on
+     * drafts that repeat one. Advisory: the draft is otherwise unchanged.
+     */
+    possibleDuplicates?: PossibleDuplicateTask[];
+}
+export interface CheckTaskDuplicatesRequest {
+    workspaceId: string;
+    projectId: string;
+    /** The side of the project the drafts are for. Defaults to `creator`. */
+    visibility?: 'creator' | 'reviewer';
+    /** 1–10 drafts. */
+    tasks: {
+        subject: string;
+        description?: string | null;
+    }[];
+}
+export interface CheckTaskDuplicatesResponse {
+    /** One entry per draft, in the order sent. */
+    results: {
+        possibleDuplicates: PossibleDuplicateTask[];
+    }[];
+    /** False when the project had no tasks to compare with: no model call was made, nothing was billed. */
+    checked: boolean;
+    billedCredits: number;
+    balanceAfter: number | null;
+}
+export interface MergeTaskDraftRequest {
+    workspaceId: string;
+    projectId: string;
+    /** The existing task the draft is merged into. */
+    taskId: string;
+    draft: {
+        subject: string;
+        description?: string | null;
+    };
+}
+export interface MergeTaskDraftResponse {
+    /** The existing task's full description with the draft's details folded in (Markdown). Not applied. */
+    description: string;
+    /** One sentence on what was added. */
+    summary: string;
+    /** False when the draft added nothing. */
+    changed: boolean;
+    billedCredits: number;
+    balanceAfter: number | null;
 }
 export interface GenerateTasksResponse {
     tasks: GeneratedTask[];
@@ -270,6 +318,21 @@ export default function createAiMethods(client: NuramaClient): {
         id: string;
     }>;
     polish(data: PolishRequest): Promise<PolishResponse>;
+    /**
+     * "Check with Nu": ask which task drafts repeat a task already on the
+     * project's boards. Nu compares meaning, so it can match tasks that
+     * share no words; each match comes with a one-line reason. Billed, and
+     * available only where task generation's "check for duplicates" setting
+     * is on. For a free match on wording, use `board.getSimilarTasks`.
+     */
+    checkTaskDuplicates(data: CheckTaskDuplicatesRequest): Promise<CheckTaskDuplicatesResponse>;
+    /**
+     * "Merge with Nu": ask Nu to fold a draft task into an existing task's
+     * description. Returns a proposal and changes nothing — show it to the
+     * user and apply it with `task.updateTaskDetails`. Billed, and available
+     * only where task generation's "manage duplicates" setting is on.
+     */
+    mergeTaskDraft(data: MergeTaskDraftRequest): Promise<MergeTaskDraftResponse>;
     /**
      * Convert a chat message into one or more board-task drafts. The
      * frontend opens the EnhancedTaskCreatorModal in a loading state, calls

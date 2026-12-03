@@ -33,7 +33,7 @@ export interface File {
      * Mirrors `contentTypes.file` in the API, plus `waveform`: the audio peaks
      * JSON the process-media container registers for audio assets.
      */
-    functionType: 'original' | 'thumbnail' | 'stream' | 'media' | 'customThumbnailOriginal' | 'customThumbnail' | 'documentText' | 'storyboard' | 'waveform';
+    functionType: 'original' | 'thumbnail' | 'stream' | 'media' | 'customThumbnailOriginal' | 'customThumbnail' | 'documentText' | 'documentMarkdown' | 'storyboard' | 'waveform';
     /**
      * The size of the file in bytes.
      */
@@ -275,6 +275,8 @@ export interface Asset {
      * Submission file system IDs the asset currently belongs to. Empty when not in any submission.
      */
     submissionFileSystemIds?: string[];
+    /** The Canvas Layouts this asset is on. */
+    canvasLayoutIds?: string[];
     /**
      * The timestamp when the asset was created.
      * @format int64
@@ -436,7 +438,7 @@ export interface DownloadSignedUrlData {
     status?: string;
 }
 /** The collection a secondary reference lives in. */
-export type AssetReferenceKind = 'reviewer' | 'submission' | 'public' | 'other';
+export type AssetReferenceKind = 'reviewer' | 'submission' | 'public' | 'canvas' | 'knowledge' | 'other';
 /** One location an asset is referenced. */
 export interface AssetReference {
     fileSystemId: string;

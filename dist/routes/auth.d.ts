@@ -2,6 +2,10 @@ import NuramaClient from "../NuramaClient.js";
 import { type User, type AuthTokens, type MFAEnableResponse, type MFAVerifyResponse, type OAuthProvider, type LinkedAuthProvider, type OAuthExchangeResponse, type Passkey, type PasskeyRegistrationProof, type PasskeyCredentialOptions, type PasskeyCredentialResponse, type PasskeyDesktopLoginRequest, type PasskeyDesktopLoginResponse } from '@nurama/types';
 export interface RegisterUserData extends Pick<User, "firstName" | "lastName" | "email"> {
     password: string;
+    /** The sign-up form's terms checkbox. Required: the API refuses a registration without it. */
+    acceptedTerms: true;
+    /** The version of the terms the form showed (`Config.terms.version`). Any other than the current one is refused with `termsVersionOutdated`. */
+    termsVersion?: string;
 }
 export interface LoginCredentials {
     login: string;

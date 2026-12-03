@@ -21,6 +21,18 @@ export default function createWorkspaceMethods(client) {
             });
         },
         /**
+         * Record that the workspace's owner has been through first-run onboarding (create the first project, Getting
+         * Started), so it isn't run again. Idempotent. Returns the workspace with `onboardedAt` set.
+         * @param {string} workspaceId
+         */
+        async markOnboarded(workspaceId) {
+            return client._request({
+                endpoint: `/v1/workspaces/${workspaceId}/onboarded`,
+                method: 'POST',
+                sendJWT: true,
+            });
+        },
+        /**
          * Retrieves a specific workspace by its ID.
          * Requires authentication.
          * @param {string} workspaceId - The ID of the workspace to retrieve.

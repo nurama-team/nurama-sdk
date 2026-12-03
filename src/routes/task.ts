@@ -5,6 +5,7 @@ import {
   type PaginatedResult, // Import pagination types
   type CursorPaginatedResult,
   type TaskLink,
+  type SimilarTask,
 } from '@nurama/types';
 
 // Combine pagination metadata with a results array
@@ -141,6 +142,8 @@ export interface BulkCreateTaskResult {
   clientId: string;
   status: 'created' | 'error';
   task?: Task;
+  /** Present when `status` is `created`: existing tasks the new one looks like. */
+  similarTasks?: SimilarTask[];
   error?: { code: string; message: string };
 }
 

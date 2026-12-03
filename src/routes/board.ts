@@ -3,6 +3,7 @@ import {
   type Board,
   type BoardColumn,
   type BoardWithTasks,
+  type SimilarTask,
   type Task,
 } from '@nurama/types';
 
@@ -62,6 +63,23 @@ export interface UpdateColumnData {
 export interface ReorderColumnsData {
   columns: { id: string; sortOrder: number }[];
 }
+
+export interface GetSimilarTasksParams {
+  /** The draft task title to compare against existing tasks. */
+  subject: string;
+  /** A task to leave out of the results, e.g. the one whose title is being edited. */
+  excludeTaskId?: string;
+  /** 1–20, default 5. */
+  limit?: number;
+}
+
+export interface SimilarTasksResponse {
+  /** Best match first. Empty when nothing is close enough. */
+  results: SimilarTask[];
+}
+
+/** A created task, with the existing tasks it looks like (possible duplicates). */
+export type CreatedBoardTask = Task & { similarTasks?: SimilarTask[] };
 
 export interface CreateBoardTaskData {
   subject: string;
@@ -137,6 +155,23 @@ export default function createBoardMethods(client: NuramaClient) {
       return client._request<Board[]>({
         method: 'GET',
         endpoint: `/v1/boards/project/${projectId}`,
+        params,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Duplicate detection for task creation: the tasks already on the
+     * project's boards whose title looks like `subject`, best match first.
+     * Matches on stemmed words and spelling, with no AI. Searches every
+     * board the caller can see. Advisory — creating a task is never blocked.
+     */
+    async getSimilarTasks(projectId: string, params: GetSimilarTasksParams): Promise<SimilarTasksResponse> {
+      if (!projectId) throw new Error('projectId is required.');
+      if (!params?.subject) throw new Error('subject is required.');
+      return client._request<SimilarTasksResponse>({
+        method: 'GET',
+        endpoint: `/v1/boards/project/${projectId}/similar-tasks`,
         params,
         sendJWT: true,
       });
@@ -296,11 +331,14 @@ export default function createBoardMethods(client: NuramaClient) {
      * Create a task directly on a board. When `announce` is supplied the
      * server also posts a Nu reply in the named chat threaded under the
      * given message, with this task linked via TaskRelation.
+     *
+     * The returned task carries `similarTasks`: existing tasks it looks
+     * like. To warn before creating, call `getSimilarTasks` first.
      */
-    async createBoardTask(boardId: string, data: CreateBoardTaskData): Promise<Task> {
+    async createBoardTask(boardId: string, data: CreateBoardTaskData): Promise<CreatedBoardTask> {
       if (!boardId) throw new Error('boardId is required.');
       if (!data.subject) throw new Error('subject is required.');
-      return client._request<Task>({
+      return client._request<CreatedBoardTask>({
         method: 'POST',
         endpoint: `/v1/boards/${boardId}/tasks`,
         body: data,

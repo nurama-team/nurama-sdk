@@ -21,6 +21,7 @@ import createTaskMethods from './routes/task.js';
 import createVersionMethods from './routes/version.js';
 import createConfigMethods from './routes/config.js';
 import createTagMethods from './routes/tag.js';
+import createCanvasLayoutMethods from './routes/canvasLayout.js';
 import createUserFeedMethods from './routes/userFeed.js';
 import createPublicMethods from './routes/public.js';
 import createSettingsMethods from './routes/settings.js';
@@ -28,6 +29,7 @@ import createDeviceMethods from './routes/device.js';
 import createShortLinkMethods from './routes/shortlink.js';
 import createConvoMethods from './routes/convo.js';
 import createBoardMethods from './routes/board.js';
+import createKnowledgeMethods from './routes/knowledge.js';
 import createTaskRelationMethods from './routes/taskRelation.js';
 import createBotMethods from './routes/bot.js';
 import createAiMethods from './routes/ai.js';
@@ -202,6 +204,7 @@ type TaskMethods = ReturnType<typeof createTaskMethods>;
 type VersionMethods = ReturnType<typeof createVersionMethods>;
 type ConfigMethods = ReturnType<typeof createConfigMethods>;
 type TagMethods = ReturnType<typeof createTagMethods>;
+type CanvasLayoutMethods = ReturnType<typeof createCanvasLayoutMethods>;
 type UserFeedMethods = ReturnType<typeof createUserFeedMethods>;
 type PublicMethods = ReturnType<typeof createPublicMethods>;
 type SettingsMethods = ReturnType<typeof createSettingsMethods>;
@@ -209,6 +212,7 @@ type DeviceMethods = ReturnType<typeof createDeviceMethods>;
 type ShortLinkMethods = ReturnType<typeof createShortLinkMethods>;
 type ConvoMethods = ReturnType<typeof createConvoMethods>;
 type BoardMethods = ReturnType<typeof createBoardMethods>;
+type KnowledgeMethods = ReturnType<typeof createKnowledgeMethods>;
 type TaskRelationMethods = ReturnType<typeof createTaskRelationMethods>;
 type BotMethods = ReturnType<typeof createBotMethods>;
 type AiMethods = ReturnType<typeof createAiMethods>;
@@ -279,6 +283,7 @@ class NuramaClient {
   public version: VersionMethods;
   readonly config: ConfigMethods;
   public tag: TagMethods;
+  public canvasLayout: CanvasLayoutMethods;
   public userFeed: UserFeedMethods;
   public public: PublicMethods;
   public settings: SettingsMethods;
@@ -286,6 +291,7 @@ class NuramaClient {
   public shortlink: ShortLinkMethods;
   public convo: ConvoMethods;
   public board: BoardMethods;
+  public knowledge: KnowledgeMethods;
   public taskRelation: TaskRelationMethods;
   public bot: BotMethods;
   public ai: AiMethods;
@@ -380,6 +386,7 @@ class NuramaClient {
     this.version = createVersionMethods(this);
     this.config = createConfigMethods(this);
     this.tag = createTagMethods(this);
+    this.canvasLayout = createCanvasLayoutMethods(this);
     this.userFeed = createUserFeedMethods(this);
     this.public = createPublicMethods(this);
     this.settings = createSettingsMethods(this);
@@ -387,6 +394,7 @@ class NuramaClient {
     this.shortlink = createShortLinkMethods(this);
     this.convo = createConvoMethods(this);
     this.board = createBoardMethods(this);
+    this.knowledge = createKnowledgeMethods(this);
     this.taskRelation = createTaskRelationMethods(this);
     this.bot = createBotMethods(this);
     this.ai = createAiMethods(this);
@@ -1213,6 +1221,7 @@ export default NuramaClient;
 export type { SDKVersionInfo };
 export type { HealthStatus } from './routes/version.js';
 export type { UserTodo } from './routes/user.js';
+export type { PublicInvite, PublicInviteResource } from './routes/invite.js';
 export type {
   SupportTicketScope,
   SupportTicketStatus,
