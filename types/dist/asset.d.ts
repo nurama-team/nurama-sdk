@@ -33,7 +33,7 @@ export interface File {
      * Mirrors `contentTypes.file` in the API, plus `waveform`: the audio peaks
      * JSON the process-media container registers for audio assets.
      */
-    functionType: 'original' | 'thumbnail' | 'stream' | 'media' | 'customThumbnailOriginal' | 'customThumbnail' | 'documentText' | 'documentMarkdown' | 'storyboard' | 'waveform';
+    functionType: 'original' | 'thumbnail' | 'stream' | 'media' | 'customThumbnailOriginal' | 'customThumbnail' | 'documentText' | 'documentMarkdown' | 'documentFigure' | 'storyboard' | 'waveform';
     /**
      * The size of the file in bytes.
      */

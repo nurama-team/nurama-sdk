@@ -1,4 +1,5 @@
 import NuramaClient from '../NuramaClient.js';
+import { type FileAttachmentData } from './chat.js';
 import {
   type Board,
   type BoardColumn,
@@ -79,9 +80,42 @@ export interface SimilarTasksResponse {
 }
 
 /** A created task, with the existing tasks it looks like (possible duplicates). */
-export type CreatedBoardTask = Task & { similarTasks?: SimilarTask[] };
+/**
+ * The first message in a new task's chat, carrying what was attached while
+ * creating it. Present only when `attachments` or `quotes` were sent.
+ */
+export interface TaskFirstMessage {
+  messageId?: string;
+  /**
+   * One entry per file sent, with its signed upload links (`signedUrlData`)
+   * and the asset created for it — the same shape `chat.createMessage`
+   * returns. Upload each with `asset.multipartUpload` and finish with
+   * `asset.completeUpload`.
+   */
+  attachmentData?: Array<{ asset?: { id: string }; signedUrlData?: { urls: string[]; key: string; uploadId: string } }> | null;
+  /** Quotes left out because the quote rules did not allow them, and why. */
+  skippedQuotes?: { id: string; reason: string }[];
+  /** The message could not be posted. The task exists. */
+  error?: { code: string; message: string };
+}
 
-export interface CreateBoardTaskData {
+/** What a new task's first message can carry: files to upload, and messages to quote. */
+export interface TaskFirstMessageInput {
+  /**
+   * Files to attach while creating the task, posted as the first message in
+   * its chat. Up to 6, same shape as a chat message's attachments.
+   */
+  attachments?: FileAttachmentData[];
+  /**
+   * Messages to quote in that first message — typically the one the task was
+   * made from, so its files show with the task. Up to 3.
+   */
+  quotes?: string[];
+}
+
+export type CreatedBoardTask = Task & { similarTasks?: SimilarTask[]; firstMessage?: TaskFirstMessage };
+
+export interface CreateBoardTaskData extends TaskFirstMessageInput {
   subject: string;
   description?: string;
   assignedToId?: string;
@@ -189,6 +223,8 @@ export default function createBoardMethods(client: NuramaClient) {
       assignedToId?: string;
       visibility?: string;
       tags?: string[];
+      /** Return only these tasks (up to 50). Tasks the caller may not see are left out. */
+      ids?: string[];
       page?: number;
       limit?: number;
       sort?: Record<string, 1 | -1>;

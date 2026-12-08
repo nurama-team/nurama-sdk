@@ -1,5 +1,5 @@
 import NuramaClient from '../NuramaClient.js';
-import { type Tag, type TagOwnerResourceType } from '@nurama/types';
+import { type Tag, type TagGroup, type TagKind, type TagOwnerResourceType } from '@nurama/types';
 /**
  * Data required to create a new tag
  */
@@ -12,6 +12,17 @@ export interface CreateTagData {
     ownerResourceId: string;
     /** Optional hex color code for the tag. If not provided, a color will be assigned automatically */
     color?: string;
+    /**
+     * A name another tag of the same owner already has is always refused, with a
+     * `tagSlugExists` error (400) whose `errorData.existing` is that tag.
+     *
+     * Create the tag although one with a similar name exists. Without it such a
+     * name is refused with a `tagSimilarExists` error (409) whose
+     * `errorData.similar` lists the tags it resembles.
+     */
+    allowSimilar?: boolean;
+    /** The group to file the tag under: one of the same owner's. */
+    groupId?: string;
 }
 /**
  * Data for updating an existing tag
@@ -21,6 +32,35 @@ export interface UpdateTagData {
     name?: string;
     /** The new hex color code for the tag */
     color?: string;
+    /** Keep the new name although a tag with a similar one exists. See `CreateTagData.allowSimilar`. */
+    allowSimilar?: boolean;
+    /** Another group of the same owner, or null to take the tag out of its group. */
+    groupId?: string | null;
+}
+/**
+ * Data for creating a tag group
+ */
+export interface CreateTagGroupData {
+    name: string;
+    /** 'workspace' or 'project': wherever a tag may be owned. */
+    ownerResourceType: TagOwnerResourceType;
+    ownerResourceId: string;
+    /** Allow only one of the group's tags on an item. Off unless set. */
+    singleTag?: boolean;
+    /** The kinds of thing the group's tags may be put on. Leave out, or empty, for everything. */
+    usedOn?: TagKind[];
+}
+/**
+ * Data for updating a tag group
+ */
+export interface UpdateTagGroupData {
+    name?: string;
+    /** Order among the owner's groups, lowest first. */
+    position?: number;
+    /** Allow only one of the group's tags on an item. Changes no item already tagged. */
+    singleTag?: boolean;
+    /** The kinds of thing the group's tags may be put on; empty for everything. Takes no tag off anything. */
+    usedOn?: TagKind[];
 }
 /**
  * Parameters for getting tags for a resource
@@ -68,5 +108,32 @@ export default function createTagMethods(client: NuramaClient): {
      * @returns {Promise<Tag>} The deleted tag object.
      */
     deleteTag(tagId: string): Promise<Tag>;
+    /**
+     * Creates a tag group for a workspace or project, placed after its existing groups.
+     * @param {CreateTagGroupData} groupData
+     * @returns {Promise<TagGroup>} The created group.
+     */
+    createTagGroup(groupData: CreateTagGroupData): Promise<TagGroup>;
+    /**
+     * Gets a workspace's or project's tag groups in display order, each with its tag count.
+     * Which group a tag is in is on the tag (`groupId`).
+     * @param {TagOwnerResourceType} ownerResourceType
+     * @param {string} ownerResourceId
+     * @returns {Promise<TagGroup[]>}
+     */
+    getTagGroups(ownerResourceType: TagOwnerResourceType, ownerResourceId: string): Promise<TagGroup[]>;
+    /**
+     * Renames a tag group or moves it among its owner's groups.
+     * @param {string} groupId
+     * @param {UpdateTagGroupData} updateData
+     * @returns {Promise<TagGroup>} The updated group.
+     */
+    updateTagGroup(groupId: string, updateData: UpdateTagGroupData): Promise<TagGroup>;
+    /**
+     * Deletes a tag group. Its tags are kept and become ungrouped.
+     * @param {string} groupId
+     * @returns {Promise<TagGroup>} The deleted group, with the tag count it held.
+     */
+    deleteTagGroup(groupId: string): Promise<TagGroup>;
 };
 //# sourceMappingURL=tag.d.ts.map

@@ -2,6 +2,9 @@ import NuramaClient from '../NuramaClient.js';
 import {
   type Chat,
   type KnowledgeClass,
+  type KnowledgeAiTextEstimate,
+  type KnowledgeAiTextProposal,
+  type KnowledgeAiTextSource,
   type KnowledgeContent,
   type KnowledgeImportPreview,
   type KnowledgeItem,
@@ -58,6 +61,12 @@ export interface PromoteAssetToKnowledgeData {
   visibility?: KnowledgeVisibility;
   /** Defaults to `draft`. Needs the right to verify. */
   status?: KnowledgeStatus;
+  /**
+   * The item's source of truth. `text` makes a living page: the file's text becomes the
+   * item's own, to edit and version, with the file beside it. `file` makes a static page.
+   * Left out, a file whose Markdown grades `high` becomes a living page.
+   */
+  primaryDocument?: 'file' | 'text';
 }
 
 /**
@@ -92,6 +101,8 @@ export type UpdateKnowledgeItemData = Partial<Omit<CreateKnowledgeItemData, 'pro
 export interface GetKnowledgeParams {
   knowledgeClass?: KnowledgeClass;
   status?: KnowledgeStatus;
+  /** Only the items carrying this tag */
+  tag?: string;
   /** Matches the title and the Markdown body */
   search?: string;
 }
@@ -321,6 +332,67 @@ export default function createKnowledgeMethods(client: NuramaClient) {
     },
 
     /**
+     * What Nu would read, and the most it would cost in credits, to
+     * restructure an item's text as Markdown. Costs nothing.
+     * @param {string} knowledgeItemId - The item.
+     * @param {'file'|'text'} source - The file's plain text, or the item's own text.
+     * @returns {Promise<KnowledgeAiTextEstimate>} `available: false` with a reason when Nu cannot run.
+     */
+    async getAiTextEstimate(knowledgeItemId: string, source: KnowledgeAiTextSource): Promise<KnowledgeAiTextEstimate> {
+      if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
+
+      return client._request<KnowledgeAiTextEstimate>({
+        method: 'GET',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/ai-text?source=${source}`,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Has Nu restructure an item's text as Markdown. Bills the workspace and
+     * returns a proposal; the item is not changed until it is applied.
+     * @param {string} knowledgeItemId - The item.
+     * @param {'file'|'text'} source - The file's plain text, or the item's own text.
+     * @returns {Promise<KnowledgeAiTextProposal>} The proposal, with the token that applies it.
+     */
+    async runAiText(knowledgeItemId: string, source: KnowledgeAiTextSource): Promise<KnowledgeAiTextProposal> {
+      if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
+
+      return client._request<KnowledgeAiTextProposal>({
+        method: 'POST',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/ai-text`,
+        body: { source },
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Makes a proposal from `runAiText` the item's text.
+     * @param {string} knowledgeItemId - The item.
+     * @param {Object} proposal - The proposal's `source`, `markdown` and `token`, unchanged, and
+     *   optionally `makePrimary` to make the text the primary document of an item that wraps a file.
+     * @returns {Promise<KnowledgeItem>} The updated item.
+     */
+    async applyAiText(
+      knowledgeItemId: string,
+      proposal: { source: KnowledgeAiTextSource; markdown: string; token: string; makePrimary?: boolean },
+    ): Promise<KnowledgeItem> {
+      if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
+
+      return client._request<KnowledgeItem>({
+        method: 'POST',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/ai-text/apply`,
+        // Nested: the API rewrites top-level strings, and this text must arrive unchanged.
+        body: {
+          source: proposal.source,
+          proposal: { markdown: proposal.markdown, token: proposal.token },
+          makePrimary: proposal.makePrimary,
+        },
+        sendJWT: true,
+      });
+    },
+
+    /**
      * Follows an item: the caller is told when it is changed or released.
      * @param {string} knowledgeItemId - The item.
      * @returns {Promise<KnowledgeItem>} The item, with the caller among its followers.
@@ -346,6 +418,43 @@ export default function createKnowledgeMethods(client: NuramaClient) {
       return client._request<KnowledgeItem>({
         method: 'PUT',
         endpoint: `/v1/knowledge/${knowledgeItemId}/unfollow`,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Files an item under a tag: one of its project's tags, or of the workspace's
+     * for a workspace item. Tags are not content, so a verified item stays verified.
+     * @param {string} knowledgeItemId - The item.
+     * @param {string} tagId - The tag.
+     * @returns {Promise<KnowledgeItem>} The item, with the tag among its `tags`.
+     */
+    async tagItem(knowledgeItemId: string, tagId: string): Promise<KnowledgeItem> {
+      if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
+      if (!tagId) throw new Error('Tag ID is required.');
+
+      return client._request<KnowledgeItem>({
+        method: 'PUT',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/tag`,
+        body: { tagId },
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Takes a tag off an item.
+     * @param {string} knowledgeItemId - The item.
+     * @param {string} tagId - The tag.
+     * @returns {Promise<KnowledgeItem>} The item.
+     */
+    async untagItem(knowledgeItemId: string, tagId: string): Promise<KnowledgeItem> {
+      if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
+      if (!tagId) throw new Error('Tag ID is required.');
+
+      return client._request<KnowledgeItem>({
+        method: 'PUT',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/untag`,
+        body: { tagId },
         sendJWT: true,
       });
     },

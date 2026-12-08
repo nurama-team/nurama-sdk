@@ -43,6 +43,7 @@ export interface File {
     | 'customThumbnail'
     | 'documentText'
     | 'documentMarkdown'
+    | 'documentFigure'
     | 'storyboard'
     | 'waveform';
   /**

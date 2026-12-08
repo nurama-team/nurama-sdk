@@ -482,6 +482,7 @@ export default NuramaClient;
 export type { SDKVersionInfo };
 export type { HealthStatus } from './routes/version.js';
 export type { UserTodo } from './routes/user.js';
+export type { TaskFirstMessage, TaskFirstMessageInput } from './routes/board.js';
 export type { PublicInvite, PublicInviteResource } from './routes/invite.js';
 export type { SupportTicketScope, SupportTicketStatus, CreateSupportTicketRequest, SupportTicket, SupportTicketListParams, SupportTicketListResponse, SupportTicketScopeOptions, } from './routes/supportTicket.js';
 export type { BotApiKeySummary, Bot, CreateBotData, CreateBotResponse, UpdateBotData, RotateBotKeyResponse, UpdateBotAvatarFileData, UpdateBotAvatarResponse, BotProjectRole, BotProjectMembership, } from './routes/bot.js';

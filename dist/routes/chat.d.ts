@@ -260,6 +260,8 @@ export interface GetMessagesParams extends PaginationParams, SortParams, DateRan
     type?: 'user' | 'system';
     highlighted?: boolean;
     hasAttachments?: boolean;
+    /** Only messages that quote another message. */
+    hasQuotes?: boolean;
     hasAnnotations?: boolean;
     isConvoMessage?: boolean;
 }

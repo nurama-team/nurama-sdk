@@ -35,7 +35,10 @@ export interface KnowledgeMarkdownReport {
     chars: number;
     headings: number;
     tables: number;
+    /** Figures the document holds. */
     figures: number;
+    /** Those cut from their pages and shown as images in the rendition. */
+    figuresPlaced?: number;
     /** The rendition was cut at the pipeline's size limit. */
     truncated: boolean;
 }
@@ -47,6 +50,8 @@ export interface KnowledgeImportPreview {
     report?: KnowledgeMarkdownReport;
     /** The Markdown that would become the item's text. */
     markdown?: string;
+    /** The same text as the block editor's document, for showing it as it would appear. */
+    blocks?: KnowledgeContent['blocks'];
     blockCount?: number;
     /** What did not fit an item's limits and would be left out. */
     cutOff?: {
@@ -56,6 +61,50 @@ export interface KnowledgeImportPreview {
     /** Whether the item already holds exactly this rendition. */
     current?: boolean;
     textConverter?: string | null;
+}
+/** What Nu reads when it restructures an item's text: the file's plain text, or the item's own. */
+export type KnowledgeAiTextSource = 'file' | 'text';
+/** What a Nu run over an item's text would read and cost. */
+export interface KnowledgeAiTextEstimate {
+    available: boolean;
+    /** Why Nu cannot run, when `available` is false. */
+    reason?: 'disabled' | 'locked' | 'noFile' | 'noText' | 'tooLong';
+    /** Characters Nu would read. */
+    chars?: number;
+    chunks?: number;
+    /** The most one run takes. */
+    maxChars?: number;
+    /** The most the run can cost, in credits. */
+    estimatedCredits?: number;
+    /** Whether the workspace holds enough credits for the estimate. */
+    affordable?: boolean;
+}
+/** Nu's restructured text, not yet applied to the item. */
+export interface KnowledgeAiTextProposal {
+    source: KnowledgeAiTextSource;
+    markdown: string;
+    /** The same text as the block editor's document, for showing it as it would appear. */
+    blocks: KnowledgeContent['blocks'];
+    blockCount: number;
+    cutOff: {
+        markdown: boolean;
+        blocks: boolean;
+    };
+    /** How much of the original wording the proposal kept (shares, 0 to 1). */
+    wording: {
+        wordsBefore: number;
+        wordsAfter: number;
+        kept: number;
+        added: number;
+    };
+    chunks: number;
+    /** Parts Nu did not restructure, left as they were. */
+    chunksKept: number;
+    /** How long the run took, in milliseconds. */
+    durationMs?: number;
+    billedCredits: number;
+    /** Send back with `markdown` to apply the proposal. */
+    token: string;
 }
 export interface KnowledgeContent {
     /** The block editor's document. Opaque to the API. */
@@ -120,10 +169,11 @@ export interface KnowledgeItemSummary {
     } | null;
     /**
      * On an item that wraps a file: what its text was read from the file with.
-     * `pdftotext` is the plain extracted text; the others are the sources of a
-     * Markdown rendition.
+     * `pdftotext` is the plain extracted text; `markdown`, `tagged` and `layout`
+     * are the sources of a Markdown rendition; `ai` is text Nu restructured,
+     * which is not read again from the file.
      */
-    textConverter?: 'pdftotext' | KnowledgeMarkdownSource | null;
+    textConverter?: 'pdftotext' | KnowledgeMarkdownSource | 'ai' | null;
     /**
      * On an item that wraps a file: which of its two renditions the item is for
      * its readers, the file itself or the text read from it. The other is secondary.
@@ -175,6 +225,8 @@ export interface KnowledgeItemSummary {
     } | null;
     /** The users following the item. */
     followers?: ObjectId[];
+    /** IDs of the tags the item is filed under: its project's tags, or the workspace's for a workspace item. */
+    tags?: ObjectId[];
     /** ISO date */
     createdAt: string;
     /** ISO date */
