@@ -14,9 +14,9 @@ export interface SDKVersionInfo {
 }
 
 export const SDK_VERSION: SDKVersionInfo = {
-  version: '1.4.13',
-  buildTimestamp: '2026-12-08T12:43:39.777Z',
+  version: '1.4.14',
+  buildTimestamp: '2026-12-10T07:33:43.809Z',
   buildHash: '45dd00b95667821efda05a5ce7402942',
-  gitCommit: 'a35c5c0',
+  gitCommit: 'd6ccf1b',
   dirty: false,
 };
