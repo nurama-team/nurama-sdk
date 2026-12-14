@@ -10,8 +10,12 @@ import {
   type KnowledgeItem,
   type KnowledgeItemRelease,
   type KnowledgeItemSummary,
+  type KnowledgeMediaUploadFile,
+  type KnowledgeMediaUploadResult,
   type KnowledgeShareMode,
   type KnowledgeStatus,
+  type KnowledgeTemplate,
+  type KnowledgeTemplateSummary,
   type KnowledgeVisibility,
 } from '@nurama/types';
 
@@ -198,6 +202,36 @@ export default function createKnowledgeMethods(client: NuramaClient) {
     },
 
     /**
+     * Lists the templates a new knowledge item can be started from, without
+     * their text. They are the same for every workspace.
+     * @returns {Promise<KnowledgeTemplateSummary[]>} The published templates.
+     */
+    async getTemplates(): Promise<KnowledgeTemplateSummary[]> {
+      const response = await client._request<{ results: KnowledgeTemplateSummary[] }>({
+        method: 'GET',
+        endpoint: '/v1/knowledge/templates',
+        sendJWT: true,
+      });
+      return response.results;
+    },
+
+    /**
+     * Retrieves a template with its text. To start an item from it, create the
+     * item with the template's title, class and `content: { markdown }`.
+     * @param {string} templateId - The template.
+     * @returns {Promise<KnowledgeTemplate>} The template.
+     */
+    async getTemplate(templateId: string): Promise<KnowledgeTemplate> {
+      if (!templateId) throw new Error('Template ID is required.');
+
+      return client._request<KnowledgeTemplate>({
+        method: 'GET',
+        endpoint: `/v1/knowledge/templates/${templateId}`,
+        sendJWT: true,
+      });
+    },
+
+    /**
      * Retrieves a knowledge item with its content.
      * @param {string} knowledgeItemId - The item.
      * @returns {Promise<KnowledgeItem>} The item.
@@ -309,6 +343,27 @@ export default function createKnowledgeMethods(client: NuramaClient) {
       return client._request<KnowledgeImportPreview>({
         method: 'GET',
         endpoint: `/v1/knowledge/${knowledgeItemId}/import`,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Starts uploading images into a project item's text. Each becomes a project
+     * file in the item's folder ("Knowledge/<title>"). Send the bytes with
+     * `asset.multipartUpload` and `asset.completeUpload`, then show the asset in an
+     * image block whose address is `knowledge-asset:<assetId>`. A result marked
+     * `referencesExistingAsset` needs no upload: the project already holds the image.
+     * @param {string} knowledgeItemId - The item.
+     * @param {KnowledgeMediaUploadFile[]} files - Up to 10 images.
+     * @returns {Promise<KnowledgeMediaUploadResult[]>} One result per file.
+     */
+    async createMediaUploads(knowledgeItemId: string, files: KnowledgeMediaUploadFile[]): Promise<KnowledgeMediaUploadResult[]> {
+      if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
+
+      return client._request<KnowledgeMediaUploadResult[]>({
+        method: 'POST',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/media`,
+        body: { files },
         sendJWT: true,
       });
     },

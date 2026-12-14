@@ -81,6 +81,34 @@ export default function createKnowledgeMethods(client) {
             });
         },
         /**
+         * Lists the templates a new knowledge item can be started from, without
+         * their text. They are the same for every workspace.
+         * @returns {Promise<KnowledgeTemplateSummary[]>} The published templates.
+         */
+        async getTemplates() {
+            const response = await client._request({
+                method: 'GET',
+                endpoint: '/v1/knowledge/templates',
+                sendJWT: true,
+            });
+            return response.results;
+        },
+        /**
+         * Retrieves a template with its text. To start an item from it, create the
+         * item with the template's title, class and `content: { markdown }`.
+         * @param {string} templateId - The template.
+         * @returns {Promise<KnowledgeTemplate>} The template.
+         */
+        async getTemplate(templateId) {
+            if (!templateId)
+                throw new Error('Template ID is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/knowledge/templates/${templateId}`,
+                sendJWT: true,
+            });
+        },
+        /**
          * Retrieves a knowledge item with its content.
          * @param {string} knowledgeItemId - The item.
          * @returns {Promise<KnowledgeItem>} The item.
@@ -186,6 +214,26 @@ export default function createKnowledgeMethods(client) {
             return client._request({
                 method: 'GET',
                 endpoint: `/v1/knowledge/${knowledgeItemId}/import`,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Starts uploading images into a project item's text. Each becomes a project
+         * file in the item's folder ("Knowledge/<title>"). Send the bytes with
+         * `asset.multipartUpload` and `asset.completeUpload`, then show the asset in an
+         * image block whose address is `knowledge-asset:<assetId>`. A result marked
+         * `referencesExistingAsset` needs no upload: the project already holds the image.
+         * @param {string} knowledgeItemId - The item.
+         * @param {KnowledgeMediaUploadFile[]} files - Up to 10 images.
+         * @returns {Promise<KnowledgeMediaUploadResult[]>} One result per file.
+         */
+        async createMediaUploads(knowledgeItemId, files) {
+            if (!knowledgeItemId)
+                throw new Error('Knowledge item ID is required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/knowledge/${knowledgeItemId}/media`,
+                body: { files },
                 sendJWT: true,
             });
         },

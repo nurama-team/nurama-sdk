@@ -50,6 +50,7 @@ declare class BotClient {
     readonly shortlink: NuramaClient['shortlink'];
     readonly convo: NuramaClient['convo'];
     readonly board: NuramaClient['board'];
+    readonly knowledge: NuramaClient['knowledge'];
     readonly version: NuramaClient['version'];
     readonly config: NuramaClient['config'];
     readonly product: NuramaClient['product'];

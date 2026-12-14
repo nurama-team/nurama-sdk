@@ -53,6 +53,11 @@ export default function createCanvasLayoutMethods(client: NuramaClient) {
         method: 'GET',
         endpoint: `/v1/canvas-layouts/project/${projectId}/${visibility}`,
         sendJWT: true,
+        // A canvas is live, shared state, and is read again right after it is
+        // written to. The response cache would hand back the copy from before:
+        // a write to `/canvas-layouts/:id/assets` or `/ops` evicts reads that
+        // share its last path segment, which this address does not.
+        bypassCache: true,
       });
     },
 
@@ -68,6 +73,8 @@ export default function createCanvasLayoutMethods(client: NuramaClient) {
         method: 'GET',
         endpoint: `/v1/canvas-layouts/${canvasLayoutId}`,
         sendJWT: true,
+        // Never from the response cache: see `getProjectCanvasLayout`.
+        bypassCache: true,
       });
     },
 
@@ -88,6 +95,8 @@ export default function createCanvasLayoutMethods(client: NuramaClient) {
         endpoint: `/v1/canvas-layouts/${canvasLayoutId}/assets`,
         params,
         sendJWT: true,
+        // Read with the layout, after the same writes: see `getProjectCanvasLayout`.
+        bypassCache: true,
       });
     },
 

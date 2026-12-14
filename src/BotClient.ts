@@ -57,6 +57,7 @@ class BotClient {
   readonly shortlink: NuramaClient['shortlink'];
   readonly convo: NuramaClient['convo'];
   readonly board: NuramaClient['board'];
+  readonly knowledge: NuramaClient['knowledge'];
   readonly version: NuramaClient['version'];
   readonly config: NuramaClient['config'];
   readonly product: NuramaClient['product'];
@@ -101,6 +102,7 @@ class BotClient {
     this.shortlink = this._client.shortlink;
     this.convo = this._client.convo;
     this.board = this._client.board;
+    this.knowledge = this._client.knowledge;
     this.version = this._client.version;
     this.config = this._client.config;
     this.product = this._client.product;

@@ -1,4 +1,6 @@
 import NuramaClient from '../NuramaClient.js';
+import { type DeleteImpact } from '@nurama/types';
+import { type CreateFolderData, type DeleteItemsData, type FolderResponse, type GetItemsAtPathParams, type MoveItemsData, type MoveItemsResult, type PaginatedResponse, type ProjectFileUploadBody } from './project.js';
 export interface CreateWorkspaceData {
     name: string;
     description?: string;
@@ -126,5 +128,28 @@ export default function createWorkspaceMethods(client: NuramaClient): {
      * @returns {Promise<object>} The updated workspace object with new settings.
      */
     updateSetting(workspaceId: string, settingName: string, value: boolean): Promise<any>;
+    /**
+     * Lists the folders and files at a path in the workspace's files.
+     * @param {string} workspaceId - The ID of the workspace.
+     * @param {string} [path] - Folder path below the root. Omit for the root.
+     * @param {GetItemsAtPathParams} [params] - Filters, sorting and paging.
+     */
+    getFiles(workspaceId: string, path?: string, params?: GetItemsAtPathParams): Promise<PaginatedResponse<any>>;
+    /**
+     * Creates a workspace-owned asset for each file and returns its upload links.
+     * @param {string} workspaceId - The ID of the workspace.
+     * @param {ProjectFileUploadBody} fileUploadBody - The files, and the folder they go to.
+     */
+    createFiles(workspaceId: string, fileUploadBody: ProjectFileUploadBody): Promise<any[]>;
+    /** Creates a folder in the workspace's files. */
+    createFilesFolder(workspaceId: string, folderData: CreateFolderData): Promise<FolderResponse>;
+    /** Moves files and folders to another folder of the workspace's files. */
+    moveFiles(workspaceId: string, moveData: MoveItemsData): Promise<MoveItemsResult>;
+    /** Asks what deleting these paths would reach, without deleting anything. */
+    previewDeleteFiles(workspaceId: string, deleteData: DeleteItemsData): Promise<DeleteImpact>;
+    /** Deletes files and folders from the workspace's files, wherever they are used. */
+    deleteFiles(workspaceId: string, deleteData: DeleteItemsData): Promise<{
+        count: number;
+    }>;
 };
 //# sourceMappingURL=workspace.d.ts.map

@@ -4936,6 +4936,79 @@
           body: { value: value2 },
           sendJWT: true
         });
+      },
+      // --- The workspace's own files ---
+      // One tree with folders, owned by the workspace. Paths are relative to its
+      // root; the requests and answers are those of a project's creator files.
+      /**
+       * Lists the folders and files at a path in the workspace's files.
+       * @param {string} workspaceId - The ID of the workspace.
+       * @param {string} [path] - Folder path below the root. Omit for the root.
+       * @param {GetItemsAtPathParams} [params] - Filters, sorting and paging.
+       */
+      async getFiles(workspaceId, path, params) {
+        if (!workspaceId) throw new Error("workspaceId is required.");
+        const segments = (path || "").split("/").filter(Boolean).map(encodeURIComponent);
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/workspaces/${workspaceId}/files${segments.length ? `/${segments.join("/")}` : ""}`,
+          params,
+          sendJWT: true
+        });
+      },
+      /**
+       * Creates a workspace-owned asset for each file and returns its upload links.
+       * @param {string} workspaceId - The ID of the workspace.
+       * @param {ProjectFileUploadBody} fileUploadBody - The files, and the folder they go to.
+       */
+      async createFiles(workspaceId, fileUploadBody) {
+        if (!workspaceId) throw new Error("workspaceId is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/workspaces/${workspaceId}/files`,
+          body: fileUploadBody,
+          sendJWT: true
+        });
+      },
+      /** Creates a folder in the workspace's files. */
+      async createFilesFolder(workspaceId, folderData) {
+        if (!workspaceId) throw new Error("workspaceId is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/workspaces/${workspaceId}/files/create-folder`,
+          body: folderData,
+          sendJWT: true
+        });
+      },
+      /** Moves files and folders to another folder of the workspace's files. */
+      async moveFiles(workspaceId, moveData) {
+        if (!workspaceId) throw new Error("workspaceId is required.");
+        return client._request({
+          method: "PUT",
+          endpoint: `/v1/workspaces/${workspaceId}/files/move`,
+          body: moveData,
+          sendJWT: true
+        });
+      },
+      /** Asks what deleting these paths would reach, without deleting anything. */
+      async previewDeleteFiles(workspaceId, deleteData) {
+        if (!workspaceId) throw new Error("workspaceId is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/workspaces/${workspaceId}/files/delete-preview`,
+          body: deleteData,
+          sendJWT: true
+        });
+      },
+      /** Deletes files and folders from the workspace's files, wherever they are used. */
+      async deleteFiles(workspaceId, deleteData) {
+        if (!workspaceId) throw new Error("workspaceId is required.");
+        return client._request({
+          method: "PUT",
+          endpoint: `/v1/workspaces/${workspaceId}/files/delete`,
+          body: deleteData,
+          sendJWT: true
+        });
       }
     };
   }
@@ -9795,7 +9868,12 @@
         return client._request({
           method: "GET",
           endpoint: `/v1/canvas-layouts/project/${projectId}/${visibility}`,
-          sendJWT: true
+          sendJWT: true,
+          // A canvas is live, shared state, and is read again right after it is
+          // written to. The response cache would hand back the copy from before:
+          // a write to `/canvas-layouts/:id/assets` or `/ops` evicts reads that
+          // share its last path segment, which this address does not.
+          bypassCache: true
         });
       },
       /**
@@ -9808,7 +9886,9 @@
         return client._request({
           method: "GET",
           endpoint: `/v1/canvas-layouts/${canvasLayoutId}`,
-          sendJWT: true
+          sendJWT: true,
+          // Never from the response cache: see `getProjectCanvasLayout`.
+          bypassCache: true
         });
       },
       /**
@@ -9823,7 +9903,9 @@
           method: "GET",
           endpoint: `/v1/canvas-layouts/${canvasLayoutId}/assets`,
           params,
-          sendJWT: true
+          sendJWT: true,
+          // Read with the layout, after the same writes: see `getProjectCanvasLayout`.
+          bypassCache: true
         });
       },
       /**
@@ -10634,6 +10716,97 @@
     };
   }
 
+  // src/routes/instance.ts
+  function createInstanceMethods(client) {
+    return {
+      /** Whether the signed-in person owns this instance. Always `owner: false` on Nurama Prime. */
+      async getAccess() {
+        return client._request({ method: "GET", endpoint: "/v1/instance/access", sendJWT: true });
+      },
+      /** What the instance is, its licence, plan, usage and health. */
+      async getOverview() {
+        return client._request({ method: "GET", endpoint: "/v1/instance/overview", sendJWT: true });
+      },
+      /** Fetches the instance's licence from Nurama now. Rejects when it could not be fetched. */
+      async refreshLicence() {
+        return client._request({
+          method: "POST",
+          endpoint: "/v1/instance/licence/refresh",
+          sendJWT: true
+        });
+      },
+      async getSettings() {
+        return client._request({ method: "GET", endpoint: "/v1/instance/settings", sendJWT: true });
+      },
+      async updateSettings(body) {
+        return client._request({
+          method: "PATCH",
+          endpoint: "/v1/instance/settings",
+          body,
+          sendJWT: true
+        });
+      },
+      /** The addresses and domains that may register while registration is `approved`. */
+      async getApprovedEmails() {
+        return client._request({
+          method: "GET",
+          endpoint: "/v1/instance/approved-emails",
+          sendJWT: true
+        });
+      },
+      /** Adds an address, or a domain such as example.com. */
+      async addApprovedEmail(value2) {
+        return client._request({
+          method: "POST",
+          endpoint: "/v1/instance/approved-emails",
+          body: { value: value2 },
+          sendJWT: true
+        });
+      },
+      async removeApprovedEmail(approvedEmailId) {
+        return client._request({
+          method: "DELETE",
+          endpoint: `/v1/instance/approved-emails/${approvedEmailId}`,
+          sendJWT: true
+        });
+      },
+      async getOwners() {
+        return client._request({ method: "GET", endpoint: "/v1/instance/owners", sendJWT: true });
+      },
+      /** Accounts that could be made an owner: active people who are not one already. */
+      async getOwnerCandidates(params) {
+        return client._request({
+          method: "GET",
+          endpoint: "/v1/instance/owners/candidates",
+          params,
+          sendJWT: true
+        });
+      },
+      /** Makes the account with this email an owner. The account must already exist. */
+      async addOwner(email) {
+        return client._request({
+          method: "POST",
+          endpoint: "/v1/instance/owners",
+          body: { email },
+          sendJWT: true
+        });
+      },
+      /** Refused for an owner the operator named, and for the last owner. */
+      async removeOwner(userId) {
+        return client._request({ method: "DELETE", endpoint: `/v1/instance/owners/${userId}`, sendJWT: true });
+      },
+      /** What owners have done, newest first. Pass the last id shown as `before` for the next page. */
+      async getAuditLog(params) {
+        return client._request({
+          method: "GET",
+          endpoint: "/v1/instance/audit-log",
+          params,
+          sendJWT: true
+        });
+      }
+    };
+  }
+
   // src/routes/shortlink.ts
   function createShortLinkMethods(client) {
     return {
@@ -11388,6 +11561,33 @@
         });
       },
       /**
+       * Lists the templates a new knowledge item can be started from, without
+       * their text. They are the same for every workspace.
+       * @returns {Promise<KnowledgeTemplateSummary[]>} The published templates.
+       */
+      async getTemplates() {
+        const response = await client._request({
+          method: "GET",
+          endpoint: "/v1/knowledge/templates",
+          sendJWT: true
+        });
+        return response.results;
+      },
+      /**
+       * Retrieves a template with its text. To start an item from it, create the
+       * item with the template's title, class and `content: { markdown }`.
+       * @param {string} templateId - The template.
+       * @returns {Promise<KnowledgeTemplate>} The template.
+       */
+      async getTemplate(templateId) {
+        if (!templateId) throw new Error("Template ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/knowledge/templates/${templateId}`,
+          sendJWT: true
+        });
+      },
+      /**
        * Retrieves a knowledge item with its content.
        * @param {string} knowledgeItemId - The item.
        * @returns {Promise<KnowledgeItem>} The item.
@@ -11486,6 +11686,25 @@
         return client._request({
           method: "GET",
           endpoint: `/v1/knowledge/${knowledgeItemId}/import`,
+          sendJWT: true
+        });
+      },
+      /**
+       * Starts uploading images into a project item's text. Each becomes a project
+       * file in the item's folder ("Knowledge/<title>"). Send the bytes with
+       * `asset.multipartUpload` and `asset.completeUpload`, then show the asset in an
+       * image block whose address is `knowledge-asset:<assetId>`. A result marked
+       * `referencesExistingAsset` needs no upload: the project already holds the image.
+       * @param {string} knowledgeItemId - The item.
+       * @param {KnowledgeMediaUploadFile[]} files - Up to 10 images.
+       * @returns {Promise<KnowledgeMediaUploadResult[]>} One result per file.
+       */
+      async createMediaUploads(knowledgeItemId, files) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/media`,
+          body: { files },
           sendJWT: true
         });
       },
@@ -12597,10 +12816,10 @@
 
   // src/version.ts
   var SDK_VERSION = {
-    version: "1.4.14",
-    buildTimestamp: "2026-12-10T07:33:43.809Z",
-    buildHash: "45dd00b95667821efda05a5ce7402942",
-    gitCommit: "d6ccf1b",
+    version: "1.4.15",
+    buildTimestamp: "2026-12-14T11:27:08.344Z",
+    buildHash: "9a380e551edc345c56e3842d12ccf1ca",
+    gitCommit: "2ab41e2",
     dirty: false
   };
 
@@ -12686,6 +12905,7 @@
       this.public = createPublicMethods(this);
       this.settings = createSettingsMethods(this);
       this.device = createDeviceMethods(this);
+      this.instance = createInstanceMethods(this);
       this.shortlink = createShortLinkMethods(this);
       this.convo = createConvoMethods(this);
       this.board = createBoardMethods(this);

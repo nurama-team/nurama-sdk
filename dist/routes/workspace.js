@@ -206,6 +206,85 @@ export default function createWorkspaceMethods(client) {
                 sendJWT: true,
             });
         },
+        // --- The workspace's own files ---
+        // One tree with folders, owned by the workspace. Paths are relative to its
+        // root; the requests and answers are those of a project's creator files.
+        /**
+         * Lists the folders and files at a path in the workspace's files.
+         * @param {string} workspaceId - The ID of the workspace.
+         * @param {string} [path] - Folder path below the root. Omit for the root.
+         * @param {GetItemsAtPathParams} [params] - Filters, sorting and paging.
+         */
+        async getFiles(workspaceId, path, params) {
+            if (!workspaceId)
+                throw new Error('workspaceId is required.');
+            const segments = (path || '').split('/').filter(Boolean).map(encodeURIComponent);
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/workspaces/${workspaceId}/files${segments.length ? `/${segments.join('/')}` : ''}`,
+                params,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Creates a workspace-owned asset for each file and returns its upload links.
+         * @param {string} workspaceId - The ID of the workspace.
+         * @param {ProjectFileUploadBody} fileUploadBody - The files, and the folder they go to.
+         */
+        async createFiles(workspaceId, fileUploadBody) {
+            if (!workspaceId)
+                throw new Error('workspaceId is required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/workspaces/${workspaceId}/files`,
+                body: fileUploadBody,
+                sendJWT: true,
+            });
+        },
+        /** Creates a folder in the workspace's files. */
+        async createFilesFolder(workspaceId, folderData) {
+            if (!workspaceId)
+                throw new Error('workspaceId is required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/workspaces/${workspaceId}/files/create-folder`,
+                body: folderData,
+                sendJWT: true,
+            });
+        },
+        /** Moves files and folders to another folder of the workspace's files. */
+        async moveFiles(workspaceId, moveData) {
+            if (!workspaceId)
+                throw new Error('workspaceId is required.');
+            return client._request({
+                method: 'PUT',
+                endpoint: `/v1/workspaces/${workspaceId}/files/move`,
+                body: moveData,
+                sendJWT: true,
+            });
+        },
+        /** Asks what deleting these paths would reach, without deleting anything. */
+        async previewDeleteFiles(workspaceId, deleteData) {
+            if (!workspaceId)
+                throw new Error('workspaceId is required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/workspaces/${workspaceId}/files/delete-preview`,
+                body: deleteData,
+                sendJWT: true,
+            });
+        },
+        /** Deletes files and folders from the workspace's files, wherever they are used. */
+        async deleteFiles(workspaceId, deleteData) {
+            if (!workspaceId)
+                throw new Error('workspaceId is required.');
+            return client._request({
+                method: 'PUT',
+                endpoint: `/v1/workspaces/${workspaceId}/files/delete`,
+                body: deleteData,
+                sendJWT: true,
+            });
+        },
     };
 }
 //# sourceMappingURL=workspace.js.map

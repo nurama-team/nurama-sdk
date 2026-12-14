@@ -1,4 +1,15 @@
 import NuramaClient from '../NuramaClient.js';
+import { type DeleteImpact } from '@nurama/types';
+import {
+  type CreateFolderData,
+  type DeleteItemsData,
+  type FolderResponse,
+  type GetItemsAtPathParams,
+  type MoveItemsData,
+  type MoveItemsResult,
+  type PaginatedResponse,
+  type ProjectFileUploadBody,
+} from './project.js';
 
 // Define specific types for workspace requests/responses if desired
 export interface CreateWorkspaceData {
@@ -232,6 +243,86 @@ export default function createWorkspaceMethods(client: NuramaClient) {
         endpoint: `/v1/workspaces/${workspaceId}/settings/${settingName}`,
         method: 'PUT',
         body: { value },
+        sendJWT: true,
+      });
+    },
+
+    // --- The workspace's own files ---
+    // One tree with folders, owned by the workspace. Paths are relative to its
+    // root; the requests and answers are those of a project's creator files.
+
+    /**
+     * Lists the folders and files at a path in the workspace's files.
+     * @param {string} workspaceId - The ID of the workspace.
+     * @param {string} [path] - Folder path below the root. Omit for the root.
+     * @param {GetItemsAtPathParams} [params] - Filters, sorting and paging.
+     */
+    async getFiles(workspaceId: string, path?: string, params?: GetItemsAtPathParams): Promise<PaginatedResponse<any>> {
+      if (!workspaceId) throw new Error('workspaceId is required.');
+      const segments = (path || '').split('/').filter(Boolean).map(encodeURIComponent);
+      return client._request<PaginatedResponse<any>>({
+        method: 'GET',
+        endpoint: `/v1/workspaces/${workspaceId}/files${segments.length ? `/${segments.join('/')}` : ''}`,
+        params,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Creates a workspace-owned asset for each file and returns its upload links.
+     * @param {string} workspaceId - The ID of the workspace.
+     * @param {ProjectFileUploadBody} fileUploadBody - The files, and the folder they go to.
+     */
+    async createFiles(workspaceId: string, fileUploadBody: ProjectFileUploadBody): Promise<any[]> {
+      if (!workspaceId) throw new Error('workspaceId is required.');
+      return client._request<any[]>({
+        method: 'POST',
+        endpoint: `/v1/workspaces/${workspaceId}/files`,
+        body: fileUploadBody,
+        sendJWT: true,
+      });
+    },
+
+    /** Creates a folder in the workspace's files. */
+    async createFilesFolder(workspaceId: string, folderData: CreateFolderData): Promise<FolderResponse> {
+      if (!workspaceId) throw new Error('workspaceId is required.');
+      return client._request<FolderResponse>({
+        method: 'POST',
+        endpoint: `/v1/workspaces/${workspaceId}/files/create-folder`,
+        body: folderData,
+        sendJWT: true,
+      });
+    },
+
+    /** Moves files and folders to another folder of the workspace's files. */
+    async moveFiles(workspaceId: string, moveData: MoveItemsData): Promise<MoveItemsResult> {
+      if (!workspaceId) throw new Error('workspaceId is required.');
+      return client._request<MoveItemsResult>({
+        method: 'PUT',
+        endpoint: `/v1/workspaces/${workspaceId}/files/move`,
+        body: moveData,
+        sendJWT: true,
+      });
+    },
+
+    /** Asks what deleting these paths would reach, without deleting anything. */
+    async previewDeleteFiles(workspaceId: string, deleteData: DeleteItemsData): Promise<DeleteImpact> {
+      if (!workspaceId) throw new Error('workspaceId is required.');
+      return client._request<DeleteImpact>({
+        method: 'POST',
+        endpoint: `/v1/workspaces/${workspaceId}/files/delete-preview`,
+        body: deleteData,
+        sendJWT: true,
+      });
+    },
+
+    /** Deletes files and folders from the workspace's files, wherever they are used. */
+    async deleteFiles(workspaceId: string, deleteData: DeleteItemsData): Promise<{ count: number }> {
+      if (!workspaceId) throw new Error('workspaceId is required.');
+      return client._request<{ count: number }>({
+        method: 'PUT',
+        endpoint: `/v1/workspaces/${workspaceId}/files/delete`,
+        body: deleteData,
         sendJWT: true,
       });
     },

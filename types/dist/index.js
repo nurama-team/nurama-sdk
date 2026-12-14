@@ -40,6 +40,7 @@ __exportStar(require("./tag"), exports);
 __exportStar(require("./canvas-layout"), exports);
 __exportStar(require("./public"), exports);
 __exportStar(require("./device"), exports);
+__exportStar(require("./instance"), exports);
 __exportStar(require("./shortlink"), exports);
 __exportStar(require("./convo"), exports);
 __exportStar(require("./chat-ai"), exports);

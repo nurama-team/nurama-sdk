@@ -57,6 +57,7 @@ class BotClient {
         this.shortlink = this._client.shortlink;
         this.convo = this._client.convo;
         this.board = this._client.board;
+        this.knowledge = this._client.knowledge;
         this.version = this._client.version;
         this.config = this._client.config;
         this.product = this._client.product;

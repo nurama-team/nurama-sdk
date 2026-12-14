@@ -22,6 +22,7 @@ export * from './tag';
 export * from './canvas-layout';
 export * from './public';
 export * from './device';
+export * from './instance';
 export * from './shortlink';
 export * from './convo';
 export * from './chat-ai';

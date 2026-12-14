@@ -5,6 +5,28 @@ import type { PublicUser } from './user';
  * items are found by search when needed.
  */
 export type KnowledgeClass = 'instruction' | 'reference';
+/**
+ * A template a new knowledge item can be started from. Templates are the same
+ * for every workspace and are managed by the instance's operator: a `general`
+ * one is a starter outline to fill in, a `nurama` one is an article about using
+ * Nurama.
+ */
+export interface KnowledgeTemplateSummary {
+    id: string;
+    slug: string;
+    kind: 'general' | 'nurama';
+    title: string;
+    /** A line or two shown under the title where templates are listed. */
+    description: string;
+    /** The class an item started from this template gets. */
+    knowledgeClass: KnowledgeClass;
+    /** Who the feature described is available to, when that is not everyone. */
+    availabilityNote: string | null;
+}
+/** A template with its text. */
+export interface KnowledgeTemplate extends KnowledgeTemplateSummary {
+    markdown: string;
+}
 /** Whether an item's content has been confirmed by someone allowed to verify. */
 export type KnowledgeStatus = 'draft' | 'verified' | 'needsReview';
 /** Who can read an item. Always includes `creator`. */
@@ -251,10 +273,56 @@ export interface KnowledgeItemRelease {
     createdAt: string;
 }
 /**
+ * A project file a knowledge item's text shows. An image block that shows a
+ * project file carries `knowledge-asset:<assetId>` as its address; this says
+ * whether the file can be drawn and from where.
+ */
+export interface KnowledgeMedia {
+    assetId: string;
+    /**
+     * `ready` has a `keyPath`; `processing` is uploaded and not yet converted;
+     * `removed` was deleted from the project, or is not one of its files.
+     */
+    state: 'ready' | 'processing' | 'removed';
+    name?: string;
+    mediaType?: string;
+    /** Path of the file to show, under the instance's media address. */
+    keyPath?: string;
+}
+/** One image to upload into a knowledge item's text, described as a project upload describes a file. */
+export interface KnowledgeMediaUploadFile {
+    /** The caller's own number for the file, echoed in its result. */
+    id: number;
+    name: string;
+    checksum: string;
+    sizeInMB: number;
+}
+/** The outcome for one image: its project asset and, unless the project already held it, where to send the bytes. */
+export interface KnowledgeMediaUploadResult {
+    id: number;
+    name: string;
+    status: 'success' | 'fail';
+    error?: string;
+    asset?: {
+        id: string;
+        name: string;
+    };
+    /** The project already holds this image: `asset` is that file and nothing is uploaded. */
+    referencesExistingAsset?: boolean;
+    signedUrlData?: {
+        key: string;
+        uploadId: string;
+        urls: string[];
+        assetId?: string;
+    };
+}
+/**
  * A knowledge item with its content.
  */
 export interface KnowledgeItem extends KnowledgeItemSummary {
     content: KnowledgeContent;
+    /** The project files the text shows. Empty on a workspace item. */
+    media?: KnowledgeMedia[];
     /** The condensed rendition written for AI, when one exists */
     aiBrief?: string | null;
 }

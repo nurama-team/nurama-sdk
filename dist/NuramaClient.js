@@ -25,6 +25,7 @@ import createUserFeedMethods from './routes/userFeed.js';
 import createPublicMethods from './routes/public.js';
 import createSettingsMethods from './routes/settings.js';
 import createDeviceMethods from './routes/device.js';
+import createInstanceMethods from './routes/instance.js';
 import createShortLinkMethods from './routes/shortlink.js';
 import createConvoMethods from './routes/convo.js';
 import createBoardMethods from './routes/board.js';
@@ -140,6 +141,7 @@ class NuramaClient {
         this.public = createPublicMethods(this);
         this.settings = createSettingsMethods(this);
         this.device = createDeviceMethods(this);
+        this.instance = createInstanceMethods(this);
         this.shortlink = createShortLinkMethods(this);
         this.convo = createConvoMethods(this);
         this.board = createBoardMethods(this);

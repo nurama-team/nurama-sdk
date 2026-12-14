@@ -1,5 +1,5 @@
 import NuramaClient from '../NuramaClient.js';
-import { type Chat, type KnowledgeClass, type KnowledgeAiTextEstimate, type KnowledgeAiTextProposal, type KnowledgeAiTextSource, type KnowledgeContent, type KnowledgeImportPreview, type KnowledgeItem, type KnowledgeItemRelease, type KnowledgeItemSummary, type KnowledgeShareMode, type KnowledgeStatus, type KnowledgeVisibility } from '@nurama/types';
+import { type Chat, type KnowledgeClass, type KnowledgeAiTextEstimate, type KnowledgeAiTextProposal, type KnowledgeAiTextSource, type KnowledgeContent, type KnowledgeImportPreview, type KnowledgeItem, type KnowledgeItemRelease, type KnowledgeItemSummary, type KnowledgeMediaUploadFile, type KnowledgeMediaUploadResult, type KnowledgeShareMode, type KnowledgeStatus, type KnowledgeTemplate, type KnowledgeTemplateSummary, type KnowledgeVisibility } from '@nurama/types';
 /**
  * Data required to create a knowledge item.
  */
@@ -136,6 +136,19 @@ export default function createKnowledgeMethods(client: NuramaClient): {
      */
     getWorkspaceItems(workspaceId: string, params?: GetKnowledgeParams): Promise<KnowledgeItemSummary[]>;
     /**
+     * Lists the templates a new knowledge item can be started from, without
+     * their text. They are the same for every workspace.
+     * @returns {Promise<KnowledgeTemplateSummary[]>} The published templates.
+     */
+    getTemplates(): Promise<KnowledgeTemplateSummary[]>;
+    /**
+     * Retrieves a template with its text. To start an item from it, create the
+     * item with the template's title, class and `content: { markdown }`.
+     * @param {string} templateId - The template.
+     * @returns {Promise<KnowledgeTemplate>} The template.
+     */
+    getTemplate(templateId: string): Promise<KnowledgeTemplate>;
+    /**
      * Retrieves a knowledge item with its content.
      * @param {string} knowledgeItemId - The item.
      * @returns {Promise<KnowledgeItem>} The item.
@@ -188,6 +201,17 @@ export default function createKnowledgeMethods(client: NuramaClient): {
      * @returns {Promise<KnowledgeImportPreview>} `available: false` with a reason when there is nothing to import.
      */
     getImportPreview(knowledgeItemId: string): Promise<KnowledgeImportPreview>;
+    /**
+     * Starts uploading images into a project item's text. Each becomes a project
+     * file in the item's folder ("Knowledge/<title>"). Send the bytes with
+     * `asset.multipartUpload` and `asset.completeUpload`, then show the asset in an
+     * image block whose address is `knowledge-asset:<assetId>`. A result marked
+     * `referencesExistingAsset` needs no upload: the project already holds the image.
+     * @param {string} knowledgeItemId - The item.
+     * @param {KnowledgeMediaUploadFile[]} files - Up to 10 images.
+     * @returns {Promise<KnowledgeMediaUploadResult[]>} One result per file.
+     */
+    createMediaUploads(knowledgeItemId: string, files: KnowledgeMediaUploadFile[]): Promise<KnowledgeMediaUploadResult[]>;
     /**
      * Replaces an item's text with the Markdown rendition of the file it wraps.
      * @param {string} knowledgeItemId - The item.
