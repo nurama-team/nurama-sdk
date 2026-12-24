@@ -145,6 +145,19 @@ export default function createWorkspaceMethods(client: NuramaClient): {
     createFilesFolder(workspaceId: string, folderData: CreateFolderData): Promise<FolderResponse>;
     /** Moves files and folders to another folder of the workspace's files. */
     moveFiles(workspaceId: string, moveData: MoveItemsData): Promise<MoveItemsResult>;
+    /**
+     * Sends workspace files and folders to a project of the workspace. Nothing
+     * is copied: the project's creator files get a reference to each file.
+     * `destinationPath` is a folder below the project's creator files; leave it
+     * out for the top folder.
+     */
+    sendFilesToProject(workspaceId: string, sendData: {
+        itemPaths: string[];
+        projectId: string;
+        destinationPath?: string;
+    }): Promise<{
+        count: number;
+    }>;
     /** Asks what deleting these paths would reach, without deleting anything. */
     previewDeleteFiles(workspaceId: string, deleteData: DeleteItemsData): Promise<DeleteImpact>;
     /** Deletes files and folders from the workspace's files, wherever they are used. */

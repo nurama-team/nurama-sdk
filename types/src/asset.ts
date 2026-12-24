@@ -680,7 +680,7 @@ export interface ProjectPruningSummary {
     skipInSubmissions: boolean;
     reattachMatchingUploads: boolean;
   };
-  /** Active media assets by `originalState`. */
+  /** Active media assets, and recordings of convos held in the project, by `originalState`. */
   counts: Record<string, number>;
   /** Assets exempt from pruning. */
   keepOriginal: number;
@@ -688,4 +688,9 @@ export interface ProjectPruningSummary {
   prunedBytes: number;
   /** Assets the policy would prune on its next runs. */
   policyCandidates: number;
+  /**
+   * The part of `counts` and `prunedBytes` that is convo recordings. Optional
+   * for older servers.
+   */
+  convoRecordings?: { counts: Record<string, number>; prunedBytes: number };
 }

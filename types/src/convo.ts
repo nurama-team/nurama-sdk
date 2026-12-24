@@ -22,6 +22,12 @@ export interface ConvoRecording {
   durationSeconds?: number;
   /** Populated only once the recording has been promoted to an Asset. */
   assetId?: string | null;
+  /**
+   * The asset the recording is kept as — owned by the convo until it is added
+   * to a project, when `assetId` becomes the same id. Absent on recordings
+   * stored before recordings were assets.
+   */
+  mediaAssetId?: string | null;
   asset?: string; // Populated asset reference
   /** Why the transfer failed; set only when `status` is 'failed'. */
   error?: string | null;
@@ -317,8 +323,11 @@ export interface ConvoArtifactPlaybackResponse {
   kind: 'recording' | 'transcript';
   dailyId: string;
   contentType: string;
-  /** Recording only. Signed URL to the video, valid for `expiresIn` seconds. */
-  url?: string;
+  /**
+   * Recording only. Signed URL to the original video file, valid for
+   * `expiresIn` seconds. Null once the original has been pruned.
+   */
+  url?: string | null;
   /** Recording only. Lifetime of `url` in seconds. */
   expiresIn?: number;
   /**
@@ -331,6 +340,8 @@ export interface ConvoArtifactPlaybackResponse {
   streamUrl?: string | null;
   /** Recording only. True while the stream is still being made; `url` plays meanwhile. */
   processing?: boolean;
+  /** Recording only. The original file has been pruned; the stream is all that is left. */
+  originalPruned?: boolean;
   /** Recording only. */
   durationSeconds?: number;
   /**

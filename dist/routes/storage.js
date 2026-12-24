@@ -27,6 +27,43 @@ export default function createStorageMethods(client) {
             });
         },
         /**
+             * What a workspace's or project's storage is made of, by category.
+             * The categories add up to the figure the storage quota is checked against.
+             * Requires `canGetWorkspaceStorage` or `canGetProjectStorage` on the resource.
+             * @param {'workspace'|'project'} resourceType - Which kind of resource.
+             * @param {string} resourceId - The workspace's or project's id.
+             * @returns {Promise<StorageBreakdown>} The breakdown.
+             */
+        async getStorageBreakdown(resourceType, resourceId) {
+            if (!resourceType)
+                throw new Error('resourceType is required.');
+            if (!resourceId)
+                throw new Error('resourceId is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/storage/breakdown/${resourceType}/${resourceId}`,
+                sendJWT: true,
+            });
+        },
+        /**
+             * A project's files, largest first unless asked otherwise. Lists the assets the
+             * storage breakdown counts. At most 200 come back; `total` and `totalBytes` are of
+             * every file matching. Requires permission to read the project's storage.
+             * @param {string} projectId - The project's id.
+             * @param {StorageFilesParams} [params] - Order, category and how many.
+             * @returns {Promise<StorageFiles>} The files.
+             */
+        async getStorageFiles(projectId, params = {}) {
+            if (!projectId)
+                throw new Error('projectId is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/storage/files/project/${projectId}`,
+                params,
+                sendJWT: true,
+            });
+        },
+        /**
              * Retrieves the latest storage record for a specific resource.
              * Requires authentication and permission.
              * @param {ResourceType} resourceType - The type of the resource.

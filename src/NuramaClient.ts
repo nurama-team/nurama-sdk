@@ -105,6 +105,12 @@ export interface NuramaClientOptions {
    *  message instead of failing silently. */
   onMaintenance?: () => void;
 
+  /** Invoked when the API refuses a request with `mfaSetupRequired`: the
+   *  instance requires two-factor authentication and this account has none.
+   *  The rule can be switched on while someone is signed in, so a host that
+   *  asked once at start-up learns of it here and can show its set-up screen. */
+  onMfaSetupRequired?: () => void;
+
   /**
    * Invoked whenever the client's tokens change (login, MFA completion, refresh,
    * logout, or a failed refresh clearing the session). Lets non-browser hosts
@@ -249,6 +255,7 @@ class NuramaClient {
   readonly invalidateCacheOnMutation: boolean;
   private readonly _onUnauthorized?: (reason?: { type?: string }) => void;
   private readonly _onMaintenance?: () => void;
+  private readonly _onMfaSetupRequired?: () => void;
   private readonly _onTokensChanged?: (session: NuramaSession | null) => void;
 
   private _accessToken: string | null = null;
@@ -361,6 +368,7 @@ class NuramaClient {
     this.invalidateCacheOnMutation = options.invalidateCacheOnMutation === undefined ? true : options.invalidateCacheOnMutation;
     this._onUnauthorized = options.onUnauthorized;
     this._onMaintenance = options.onMaintenance;
+    this._onMfaSetupRequired = options.onMfaSetupRequired;
     this._onTokensChanged = options.onTokensChanged;
     this._apiKey = options.apiKey || null;
 
@@ -1130,6 +1138,9 @@ class NuramaClient {
           this._onMaintenance
         ) {
           try { this._onMaintenance(); } catch { /* handler must never break the request path */ }
+        }
+        if (response.status === 403 && errorData?.type === 'mfaSetupRequired' && this._onMfaSetupRequired) {
+          try { this._onMfaSetupRequired(); } catch { /* handler must never break the request path */ }
         }
         // Create a more informative error object
         const error = new Error(errorData.message || errorData.type || `HTTP error! status: ${response.status}`) as any;

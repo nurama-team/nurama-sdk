@@ -153,8 +153,6 @@ export interface KnowledgeItemSummary {
     knowledgeClass: KnowledgeClass;
     visibility: KnowledgeVisibility;
     status: KnowledgeStatus;
-    /** Free-form tags saying what the item applies to */
-    appliesTo: string[];
     /** User answerable for the item */
     ownerId: ObjectId;
     /** User who created the item */
@@ -245,6 +243,8 @@ export interface KnowledgeItemSummary {
         note: string | null;
         createdAt: string;
     } | null;
+    /** Changes to an Instruction item that wait for approval. Always 0 for a Reference item. */
+    pendingProposalCount?: number;
     /** The users following the item. */
     followers?: ObjectId[];
     /** IDs of the tags the item is filed under: its project's tags, or the workspace's for a workspace item. */
@@ -254,6 +254,43 @@ export interface KnowledgeItemSummary {
     /** ISO date */
     updatedAt: string;
 }
+/**
+ * A change to an Instruction item that waits for a person. Made when the
+ * change is asked for with a delegated credential (an assistant, an API
+ * token); someone who manages Instruction items approves or rejects it.
+ */
+export interface KnowledgeItemProposal {
+    id: ObjectId;
+    itemId: ObjectId;
+    authorId: ObjectId;
+    author?: PublicUser | ObjectId;
+    /** Asked for with a delegated credential rather than in a person's session. */
+    viaAssistant: boolean;
+    /** The new title, or null when the title is unchanged. */
+    title: string | null;
+    /** The new content, or null when only the title changes. */
+    content: Partial<KnowledgeContent> | null;
+    note: string | null;
+    /** The item's revision the change was written against. */
+    baseRevisionId: ObjectId | null;
+    /** The item has changed since: the proposal can only be rejected. */
+    stale: boolean;
+    status: 'pending' | 'approved' | 'rejected';
+    decidedById: ObjectId | null;
+    decidedBy?: PublicUser | ObjectId | null;
+    decidedAt: string | null;
+    decisionNote: string | null;
+    /** Approved: the revision it became. */
+    revisionId: ObjectId | null;
+    createdAt: string;
+}
+/**
+ * What an update answers with. `proposal` is present when the change was not
+ * applied but kept for approval (HTTP 202): the item is then as it still stands.
+ */
+export type KnowledgeItemUpdateResult = KnowledgeItem & {
+    proposal?: KnowledgeItemProposal;
+};
 /** A numbered release of a knowledge item: one of its revisions, stamped. */
 export interface KnowledgeItemRelease {
     id: ObjectId;
@@ -288,6 +325,43 @@ export interface KnowledgeMedia {
     mediaType?: string;
     /** Path of the file to show, under the instance's media address. */
     keyPath?: string;
+}
+/** An item as an assistant's context lists it. */
+export interface KnowledgeContextEntry {
+    id: string;
+    slug: string;
+    title: string;
+    /** `workspace` for an item the workspace shares with the project and the project has not broken off. */
+    source: 'workspace' | 'project';
+    /** Drafts are never in a context. `needsReview` may be out of date. */
+    status: 'verified' | 'needsReview';
+    /** The names of the item's tags. */
+    tags: string[];
+}
+/** A project's knowledge for an assistant about to work on it. */
+export interface KnowledgeProjectContext {
+    projectId: string;
+    /** Standing instructions with their text, in the order to apply them: the workspace's first. */
+    instructions: (KnowledgeContextEntry & {
+        text: string;
+    })[];
+    /** Instructions too long to load within the budget. Read one as any item. */
+    instructionsNotLoaded: KnowledgeContextEntry[];
+    /** Reference material, without its text. At most 50 items; with a `query`, those matching it first. */
+    references: KnowledgeContextEntry[];
+    /** How many reference items there are in all, listed or not. */
+    referenceCount: number;
+    /** With a `query`: how many reference items matched it. */
+    referencesMatched?: number;
+}
+/** How to ask for a project's context. */
+export interface GetKnowledgeProjectContextParams {
+    /** Tag names or ids: keeps the items carrying one of them, and the items with no tag. */
+    tags?: string[];
+    /** The work at hand, in a few words: reference items that match it are listed first. */
+    query?: string;
+    /** Load every instruction's text, whatever its length. */
+    full?: boolean;
 }
 /** One image to upload into a knowledge item's text, described as a project upload describes a file. */
 export interface KnowledgeMediaUploadFile {

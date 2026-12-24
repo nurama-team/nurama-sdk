@@ -64,6 +64,26 @@ export default function createKnowledgeMethods(client) {
             });
         },
         /**
+         * What an assistant should know before working on a project, in one
+         * answer: the text of its standing instructions and an index of its
+         * reference items. Drafts are never included.
+         * @param {string} projectId - The project.
+         * @param {GetKnowledgeProjectContextParams} [params] - `tags` (names or ids) keeps the items carrying one of
+         *   them and the items with no tag; `query` lists the reference items matching the work at hand first
+         *   (the index stops at 50); `full` loads every instruction's text, whatever its length.
+         * @returns {Promise<KnowledgeProjectContext>}
+         */
+        async getProjectContext(projectId, params) {
+            if (!projectId)
+                throw new Error('Project ID is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/knowledge/project/${projectId}/context`,
+                params,
+                sendJWT: true,
+            });
+        },
+        /**
          * Lists a workspace's own knowledge items, without their content but with
          * how each is shared. Only for those who manage the workspace's knowledge.
          * @param {string} workspaceId - The workspace.
@@ -126,7 +146,9 @@ export default function createKnowledgeMethods(client) {
          * Updates a knowledge item.
          * @param {string} knowledgeItemId - The item.
          * @param {UpdateKnowledgeItemData} data - The fields to change.
-         * @returns {Promise<KnowledgeItem>} The updated item.
+         * @returns {Promise<KnowledgeItemUpdateResult>} The updated item. When the change is new text for an
+         *   Instruction item in effect, asked for with an API token, it is not applied: the item comes back
+         *   as it stands, with the `proposal` that now waits for approval.
          */
         async updateItem(knowledgeItemId, data) {
             if (!knowledgeItemId)
@@ -149,6 +171,50 @@ export default function createKnowledgeMethods(client) {
             return client._request({
                 method: 'DELETE',
                 endpoint: `/v1/knowledge/${knowledgeItemId}`,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Lists the changes to an Instruction item that wait, or waited, for approval, newest first.
+         * @param {string} knowledgeItemId - The item.
+         * @param {{ status?: 'pending' | 'approved' | 'rejected' }} [params] - Only those in this status.
+         * @returns {Promise<KnowledgeItemProposal[]>}
+         */
+        async getProposals(knowledgeItemId, params) {
+            if (!knowledgeItemId)
+                throw new Error('Knowledge item ID is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/knowledge/${knowledgeItemId}/proposals`,
+                params,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Approves a proposed change: it becomes the item's content. Only in a person's own session.
+         * @returns {Promise<KnowledgeItemUpdateResult>} The item as it now is, with the decided proposal.
+         */
+        async approveProposal(knowledgeItemId, proposalId, data = {}) {
+            if (!knowledgeItemId || !proposalId)
+                throw new Error('Knowledge item ID and proposal ID are required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/knowledge/${knowledgeItemId}/proposals/${proposalId}/approve`,
+                body: data,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Rejects a proposed change. The item is unchanged. Only in a person's own session.
+         * @returns {Promise<KnowledgeItemProposal>} The decided proposal.
+         */
+        async rejectProposal(knowledgeItemId, proposalId, data = {}) {
+            if (!knowledgeItemId || !proposalId)
+                throw new Error('Knowledge item ID and proposal ID are required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/knowledge/${knowledgeItemId}/proposals/${proposalId}/reject`,
+                body: data,
                 sendJWT: true,
             });
         },

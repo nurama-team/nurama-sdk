@@ -86,6 +86,11 @@ export interface NuramaClientOptions {
      *  can return 503). Lets an already-loaded (cached) SPA surface a maintenance
      *  message instead of failing silently. */
     onMaintenance?: () => void;
+    /** Invoked when the API refuses a request with `mfaSetupRequired`: the
+     *  instance requires two-factor authentication and this account has none.
+     *  The rule can be switched on while someone is signed in, so a host that
+     *  asked once at start-up learns of it here and can show its set-up screen. */
+    onMfaSetupRequired?: () => void;
     /**
      * Invoked whenever the client's tokens change (login, MFA completion, refresh,
      * logout, or a failed refresh clearing the session). Lets non-browser hosts
@@ -209,6 +214,7 @@ declare class NuramaClient {
     readonly invalidateCacheOnMutation: boolean;
     private readonly _onUnauthorized?;
     private readonly _onMaintenance?;
+    private readonly _onMfaSetupRequired?;
     private readonly _onTokensChanged?;
     private _accessToken;
     private _refreshTokenValue;

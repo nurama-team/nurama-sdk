@@ -4953,7 +4953,11 @@
           method: "GET",
           endpoint: `/v1/workspaces/${workspaceId}/files${segments.length ? `/${segments.join("/")}` : ""}`,
           params,
-          sendJWT: true
+          sendJWT: true,
+          // Always read fresh. The tree changes through other routes too (a file
+          // or folder renamed by its own id), which do not clear this listing
+          // from the cache, and it is re-read to pick up other people's changes.
+          bypassCache: true
         });
       },
       /**
@@ -4987,6 +4991,21 @@
           method: "PUT",
           endpoint: `/v1/workspaces/${workspaceId}/files/move`,
           body: moveData,
+          sendJWT: true
+        });
+      },
+      /**
+       * Sends workspace files and folders to a project of the workspace. Nothing
+       * is copied: the project's creator files get a reference to each file.
+       * `destinationPath` is a folder below the project's creator files; leave it
+       * out for the top folder.
+       */
+      async sendFilesToProject(workspaceId, sendData) {
+        if (!workspaceId) throw new Error("workspaceId is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/workspaces/${workspaceId}/files/send-to-project`,
+          body: sendData,
           sendJWT: true
         });
       },
@@ -9389,6 +9408,40 @@
         });
       },
       /**
+           * What a workspace's or project's storage is made of, by category.
+           * The categories add up to the figure the storage quota is checked against.
+           * Requires `canGetWorkspaceStorage` or `canGetProjectStorage` on the resource.
+           * @param {'workspace'|'project'} resourceType - Which kind of resource.
+           * @param {string} resourceId - The workspace's or project's id.
+           * @returns {Promise<StorageBreakdown>} The breakdown.
+           */
+      async getStorageBreakdown(resourceType, resourceId) {
+        if (!resourceType) throw new Error("resourceType is required.");
+        if (!resourceId) throw new Error("resourceId is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/storage/breakdown/${resourceType}/${resourceId}`,
+          sendJWT: true
+        });
+      },
+      /**
+           * A project's files, largest first unless asked otherwise. Lists the assets the
+           * storage breakdown counts. At most 200 come back; `total` and `totalBytes` are of
+           * every file matching. Requires permission to read the project's storage.
+           * @param {string} projectId - The project's id.
+           * @param {StorageFilesParams} [params] - Order, category and how many.
+           * @returns {Promise<StorageFiles>} The files.
+           */
+      async getStorageFiles(projectId, params = {}) {
+        if (!projectId) throw new Error("projectId is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/storage/files/project/${projectId}`,
+          params,
+          sendJWT: true
+        });
+      },
+      /**
            * Retrieves the latest storage record for a specific resource.
            * Requires authentication and permission.
            * @param {ResourceType} resourceType - The type of the resource.
@@ -10795,6 +10848,59 @@
       async removeOwner(userId) {
         return client._request({ method: "DELETE", endpoint: `/v1/instance/owners/${userId}`, sendJWT: true });
       },
+      /** The people with an account on the instance, newest first. Bots are left out. */
+      async getUsers(params) {
+        return client._request({
+          method: "GET",
+          endpoint: "/v1/instance/users",
+          params,
+          sendJWT: true
+        });
+      },
+      /** One account, with the workspaces and projects it belongs to. */
+      async getUser(userId) {
+        return client._request({ method: "GET", endpoint: `/v1/instance/users/${userId}`, sendJWT: true });
+      },
+      /** Signs the account out everywhere and stops it signing in. Refused for your own account and for an owner. */
+      async lockUser(userId) {
+        return client._request({ method: "POST", endpoint: `/v1/instance/users/${userId}/lock`, sendJWT: true });
+      },
+      async unlockUser(userId) {
+        return client._request({ method: "POST", endpoint: `/v1/instance/users/${userId}/unlock`, sendJWT: true });
+      },
+      /** Clears the account's two-factor authentication so it can be set up again. Refused for your own account. */
+      async resetUserMfa(userId) {
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/instance/users/${userId}/reset-mfa`,
+          sendJWT: true
+        });
+      },
+      /** Signs the account out on every device; it can sign in again at once. Refused for your own account. */
+      async signOutUser(userId) {
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/instance/users/${userId}/sign-out`,
+          sendJWT: true
+        });
+      },
+      /** Sends the account's verification email again. Refused once the address is verified. */
+      async resendUserVerification(userId) {
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/instance/users/${userId}/resend-verification`,
+          sendJWT: true
+        });
+      },
+      /** The workspaces on the instance, with owners, counts and size. */
+      async getWorkspaces(params) {
+        return client._request({
+          method: "GET",
+          endpoint: "/v1/instance/workspaces",
+          params,
+          sendJWT: true
+        });
+      },
       /** What owners have done, newest first. Pass the last id shown as `before` for the next page. */
       async getAuditLog(params) {
         return client._request({
@@ -11545,6 +11651,25 @@
         });
       },
       /**
+       * What an assistant should know before working on a project, in one
+       * answer: the text of its standing instructions and an index of its
+       * reference items. Drafts are never included.
+       * @param {string} projectId - The project.
+       * @param {GetKnowledgeProjectContextParams} [params] - `tags` (names or ids) keeps the items carrying one of
+       *   them and the items with no tag; `query` lists the reference items matching the work at hand first
+       *   (the index stops at 50); `full` loads every instruction's text, whatever its length.
+       * @returns {Promise<KnowledgeProjectContext>}
+       */
+      async getProjectContext(projectId, params) {
+        if (!projectId) throw new Error("Project ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/knowledge/project/${projectId}/context`,
+          params,
+          sendJWT: true
+        });
+      },
+      /**
        * Lists a workspace's own knowledge items, without their content but with
        * how each is shared. Only for those who manage the workspace's knowledge.
        * @param {string} workspaceId - The workspace.
@@ -11604,7 +11729,9 @@
        * Updates a knowledge item.
        * @param {string} knowledgeItemId - The item.
        * @param {UpdateKnowledgeItemData} data - The fields to change.
-       * @returns {Promise<KnowledgeItem>} The updated item.
+       * @returns {Promise<KnowledgeItemUpdateResult>} The updated item. When the change is new text for an
+       *   Instruction item in effect, asked for with an API token, it is not applied: the item comes back
+       *   as it stands, with the `proposal` that now waits for approval.
        */
       async updateItem(knowledgeItemId, data) {
         if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
@@ -11625,6 +11752,47 @@
         return client._request({
           method: "DELETE",
           endpoint: `/v1/knowledge/${knowledgeItemId}`,
+          sendJWT: true
+        });
+      },
+      /**
+       * Lists the changes to an Instruction item that wait, or waited, for approval, newest first.
+       * @param {string} knowledgeItemId - The item.
+       * @param {{ status?: 'pending' | 'approved' | 'rejected' }} [params] - Only those in this status.
+       * @returns {Promise<KnowledgeItemProposal[]>}
+       */
+      async getProposals(knowledgeItemId, params) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/proposals`,
+          params,
+          sendJWT: true
+        });
+      },
+      /**
+       * Approves a proposed change: it becomes the item's content. Only in a person's own session.
+       * @returns {Promise<KnowledgeItemUpdateResult>} The item as it now is, with the decided proposal.
+       */
+      async approveProposal(knowledgeItemId, proposalId, data = {}) {
+        if (!knowledgeItemId || !proposalId) throw new Error("Knowledge item ID and proposal ID are required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/proposals/${proposalId}/approve`,
+          body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * Rejects a proposed change. The item is unchanged. Only in a person's own session.
+       * @returns {Promise<KnowledgeItemProposal>} The decided proposal.
+       */
+      async rejectProposal(knowledgeItemId, proposalId, data = {}) {
+        if (!knowledgeItemId || !proposalId) throw new Error("Knowledge item ID and proposal ID are required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/proposals/${proposalId}/reject`,
+          body: data,
           sendJWT: true
         });
       },
@@ -12816,10 +12984,10 @@
 
   // src/version.ts
   var SDK_VERSION = {
-    version: "1.4.15",
-    buildTimestamp: "2026-12-14T11:27:08.344Z",
-    buildHash: "9a380e551edc345c56e3842d12ccf1ca",
-    gitCommit: "2ab41e2",
+    version: "1.4.16",
+    buildTimestamp: "2026-12-24T08:01:28.827Z",
+    buildHash: "26ec8b75f81399832c7ed32647859660",
+    gitCommit: "64b01db",
     dirty: false
   };
 
@@ -12875,6 +13043,7 @@
       this.invalidateCacheOnMutation = options.invalidateCacheOnMutation === void 0 ? true : options.invalidateCacheOnMutation;
       this._onUnauthorized = options.onUnauthorized;
       this._onMaintenance = options.onMaintenance;
+      this._onMfaSetupRequired = options.onMfaSetupRequired;
       this._onTokensChanged = options.onTokensChanged;
       this._apiKey = options.apiKey || null;
       if (this.browserMode && !this._apiKey) {
@@ -13499,6 +13668,12 @@
           if ((response.status === 418 || response.status === 503) && errorData?.error === "maintenance" && this._onMaintenance) {
             try {
               this._onMaintenance();
+            } catch {
+            }
+          }
+          if (response.status === 403 && errorData?.type === "mfaSetupRequired" && this._onMfaSetupRequired) {
+            try {
+              this._onMfaSetupRequired();
             } catch {
             }
           }

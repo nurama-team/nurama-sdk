@@ -27,6 +27,16 @@ export interface CanvasLayoutSettings {
   snapToGrid?: boolean;
   /** The view the canvas opens at for someone with no view of their own. */
   opensAt?: { x: number; y: number; zoom: number } | null;
+  /**
+   * The spawn point: where what is added to the canvas next appears, for
+   * everyone on it. Null once it has been cleared; absent on a canvas where
+   * none was ever set.
+   *
+   * With `groupId` it is a group: what is added goes into that group, and
+   * `x` / `y` are where the group stood when it was chosen, which is where
+   * things go again if the group is later taken off the canvas.
+   */
+  spawnPoint?: { x: number; y: number; groupId?: ObjectId | null } | null;
 }
 
 /** Why a placeholder's asset is no longer on the canvas. */
@@ -45,20 +55,58 @@ export interface CanvasLayoutRemoved {
   mediaType?: string;
 }
 
-export interface CanvasLayoutItemData {
+/** How a group's box is drawn. */
+export type CanvasLayoutGroupStyle = 'filled' | 'outline' | 'dashed';
+
+/** What a group carries: its name, how its box is drawn and whether it sizes itself. */
+export interface CanvasLayoutGroupData {
+  name?: string;
+  color?: string;
+  style?: CanvasLayoutGroupStyle;
+  /**
+   * Whether the group grows and shrinks to fit what is in it. On when absent;
+   * `false` keeps the size it was given by hand.
+   */
+  autoSize?: boolean;
+}
+
+/** What a label carries: its text and how it is set. */
+export interface CanvasLayoutLabelData {
+  text?: string;
+  bold?: boolean;
+  italic?: boolean;
+  /** Font size in world units (CSS pixels at 100% zoom). */
+  size?: number;
+  color?: string;
+  align?: 'left' | 'center' | 'right';
+}
+
+export interface CanvasLayoutItemData extends CanvasLayoutGroupData, CanvasLayoutLabelData {
   caption?: string;
   /** Set on a tile nobody has placed themselves yet. */
   isNew?: boolean;
   /** Present on a placeholder. */
   removed?: CanvasLayoutRemoved;
+  /** The group a tile or a label is in: the group item's id. */
+  groupId?: ObjectId;
   [key: string]: unknown;
 }
 
 /**
- * What a layout item is. `asset` (a tile showing an asset) is the only kind
- * today; `section` and the canvas-only kinds come later.
+ * What a layout item is: `asset` (a tile showing an asset), `group` (a named,
+ * coloured box around tiles and labels, sized to what is in it unless that is switched off) or `label`
+ * (text on the canvas). The other canvas-only kinds come later.
  */
-export type CanvasLayoutItemType = 'asset' | 'section' | 'note' | 'text' | 'shape' | 'connector' | 'ink' | 'stamp' | 'pin';
+export type CanvasLayoutItemType =
+  | 'asset'
+  | 'group'
+  | 'label'
+  | 'note'
+  | 'shape'
+  | 'connector'
+  | 'ink'
+  | 'stamp'
+  | 'pin';
 
 /** One thing placed on a canvas. Positions and sizes are world units. */
 export interface CanvasLayoutItem {
@@ -106,17 +154,37 @@ export interface CanvasLayoutItemPatch {
   rotation?: number;
   z?: number;
   locked?: boolean;
-  data?: { caption?: string | null };
+  data?: CanvasLayoutItemDataPatch;
+}
+
+/** The parts of an item's `data` a change may set; null removes a key. */
+export type CanvasLayoutItemDataPatch = {
+  [Key in 'caption' | 'groupId' | keyof CanvasLayoutGroupData | keyof CanvasLayoutLabelData]?:
+    | NonNullable<CanvasLayoutItemData[Key]>
+    | null;
+};
+
+/** A group or a label to put on a canvas, under the id its sender minted. */
+export interface CanvasLayoutAddedItem {
+  type: 'group' | 'label';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  z?: number;
+  data?: CanvasLayoutGroupData | (CanvasLayoutLabelData & { groupId?: ObjectId });
 }
 
 export type CanvasLayoutOp =
+  /** A group or a label. Assets are added with `addAssets`. Sent twice, it adds once. */
+  | { op: 'add'; itemId: ObjectId; item: CanvasLayoutAddedItem }
   | { op: 'update'; itemId: ObjectId; baseVersion?: number; patch: CanvasLayoutItemPatch }
-  /** Placeholders only: a tile that still has its asset is removed with `removeAssets`. */
+  /** Groups, labels and placeholders: a tile that still has its asset is removed with `removeAssets`. */
   | { op: 'remove'; itemId: ObjectId };
 
 export interface CanvasLayoutOpResult {
   itemId: ObjectId;
-  status: 'updated' | 'unchanged' | 'removed' | 'gone' | 'refused';
+  status: 'added' | 'updated' | 'unchanged' | 'removed' | 'gone' | 'refused';
   version?: number;
   reason?: string;
   /** The item changed since the sender last saw it; `item` is how it is stored now. */

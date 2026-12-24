@@ -110,6 +110,7 @@ class NuramaClient {
         this.invalidateCacheOnMutation = options.invalidateCacheOnMutation === undefined ? true : options.invalidateCacheOnMutation;
         this._onUnauthorized = options.onUnauthorized;
         this._onMaintenance = options.onMaintenance;
+        this._onMfaSetupRequired = options.onMfaSetupRequired;
         this._onTokensChanged = options.onTokensChanged;
         this._apiKey = options.apiKey || null;
         if (this.browserMode && !this._apiKey) {
@@ -819,6 +820,12 @@ class NuramaClient {
                     this._onMaintenance) {
                     try {
                         this._onMaintenance();
+                    }
+                    catch { /* handler must never break the request path */ }
+                }
+                if (response.status === 403 && errorData?.type === 'mfaSetupRequired' && this._onMfaSetupRequired) {
+                    try {
+                        this._onMfaSetupRequired();
                     }
                     catch { /* handler must never break the request path */ }
                 }

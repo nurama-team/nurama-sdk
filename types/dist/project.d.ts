@@ -26,8 +26,11 @@ export interface ProjectSettings {
  */
 export interface OriginalPruningPolicy {
     enabled: boolean;
-    /** Media types the policy prunes. Defaults to every prunable type but documents. */
-    mediaTypes?: Array<'video' | 'audio' | 'image' | '3d' | 'document'>;
+    /**
+     * What the policy prunes: media types, and `convoRecording` for recordings of
+     * convos held in the project. Defaults to everything but documents.
+     */
+    mediaTypes?: Array<'video' | 'audio' | 'image' | '3d' | 'document' | 'convoRecording'>;
     /** Days after post-processing finishes before an asset is pruned (0–90, default 7). */
     graceDays?: number;
     /** Leave alone assets reviewers, public links or public collections can see (default true). */

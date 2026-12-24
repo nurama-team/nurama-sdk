@@ -265,6 +265,10 @@ export default function createWorkspaceMethods(client: NuramaClient) {
         endpoint: `/v1/workspaces/${workspaceId}/files${segments.length ? `/${segments.join('/')}` : ''}`,
         params,
         sendJWT: true,
+        // Always read fresh. The tree changes through other routes too (a file
+        // or folder renamed by its own id), which do not clear this listing
+        // from the cache, and it is re-read to pick up other people's changes.
+        bypassCache: true,
       });
     },
 
@@ -301,6 +305,25 @@ export default function createWorkspaceMethods(client: NuramaClient) {
         method: 'PUT',
         endpoint: `/v1/workspaces/${workspaceId}/files/move`,
         body: moveData,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Sends workspace files and folders to a project of the workspace. Nothing
+     * is copied: the project's creator files get a reference to each file.
+     * `destinationPath` is a folder below the project's creator files; leave it
+     * out for the top folder.
+     */
+    async sendFilesToProject(
+      workspaceId: string,
+      sendData: { itemPaths: string[]; projectId: string; destinationPath?: string },
+    ): Promise<{ count: number }> {
+      if (!workspaceId) throw new Error('workspaceId is required.');
+      return client._request<{ count: number }>({
+        method: 'POST',
+        endpoint: `/v1/workspaces/${workspaceId}/files/send-to-project`,
+        body: sendData,
         sendJWT: true,
       });
     },

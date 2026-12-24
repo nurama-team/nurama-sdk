@@ -7,6 +7,10 @@
 export interface InstanceAccess {
   owner: boolean;
   mfaEnabled: boolean | null;
+  /** This person must set up two-factor authentication before they can use the instance. */
+  mfaSetupRequired?: boolean;
+  /** Adding a passkey meets that requirement too. */
+  passkeysCountAsMfa?: boolean;
 }
 
 /**
@@ -18,9 +22,45 @@ export type InstanceRegistrationMode = 'open' | 'approved' | 'invite' | 'closed'
 
 export interface InstanceSettings {
   registration: { mode: InstanceRegistrationMode };
+  /** Who runs the instance, and its support and legal links. Null where none is set. */
+  operator: InstanceOperatorSettings;
+  signIn: {
+    /** Days a sign-in lasts without being used. */
+    idleDays: number;
+    /** Days after signing in when a person must sign in again whatever their use; null for never. */
+    maxDays: number | null;
+  };
+  security: {
+    /** Everyone with an account must have two-factor authentication on to use the instance. */
+    requireMfa: boolean;
+    /** A passkey on the account meets that requirement too. */
+    passkeysCountAsMfa: boolean;
+  };
+  /** Finished features the owners have switched on or off for everyone here. One nobody has set is absent. */
+  features: Partial<Record<InstanceFeatureSwitch, boolean>>;
+  /** Switches the instance's licence withholds: off, and the owners cannot turn them on. */
+  withheldFeatures: InstanceFeatureSwitch[];
 }
 
-export type UpdateInstanceSettingsBody = Partial<InstanceSettings>;
+export type InstanceFeatureSwitch = 'mediaPresenter' | 'convoRecording' | 'modelPins' | 'documentAnnotations';
+
+export interface InstanceOperatorSettings {
+  name: string | null;
+  supportEmail: string | null;
+  supportUrl: string | null;
+  termsUrl: string | null;
+  privacyUrl: string | null;
+}
+
+export interface UpdateInstanceSettingsBody {
+  /** An empty value puts a field back to what the instance's environment says. */
+  operator?: Partial<InstanceOperatorSettings>;
+  registration?: InstanceSettings['registration'];
+  signIn?: Partial<InstanceSettings['signIn']>;
+  security?: Partial<InstanceSettings['security']>;
+  /** Null puts a switch back to what the web app was built with. */
+  features?: Partial<Record<InstanceFeatureSwitch, boolean | null>>;
+}
 
 export interface InstanceLicenceDetail {
   /** active, softSuspended, suspended, or unlicensed when none is in force. */
@@ -90,6 +130,76 @@ export interface InstanceOwnerList {
   owners: InstanceOwner[];
   /** Addresses the operator named that no verified account holds yet. */
   awaiting: string[];
+}
+
+/** A page of a list on the Instance page. */
+export interface InstancePage<T> {
+  results: T[];
+  page: number;
+  limit: number;
+  totalPages: number;
+  totalResults: number;
+}
+
+/** A person's account on the instance, as its owners see it. */
+export interface InstanceUser {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  displayName: string | null;
+  /** `locked` when an owner has locked it; it cannot sign in. */
+  status: 'active' | 'locked' | 'disabled' | string;
+  accountType: 'standard' | 'guest';
+  emailVerified: boolean;
+  twoFactorOn: boolean;
+  /** Whether the account is an owner of the instance. */
+  owner: boolean;
+  workspaceCount: number;
+  lastSeen: string | null;
+  createdAt: string;
+}
+
+export interface InstanceUserMembership {
+  resourceType: 'workspace' | 'project';
+  resourceId: string;
+  resourceName: string | null;
+  resourceStatus: string | null;
+  /** The workspace itself, or the one a project is in. */
+  workspaceId: string | null;
+  roles: string[];
+}
+
+export interface InstanceUserDetail extends InstanceUser {
+  memberships: InstanceUserMembership[];
+}
+
+export interface InstanceUserListParams {
+  search?: string;
+  status?: 'active' | 'locked' | 'disabled';
+  accountType?: 'standard' | 'guest';
+  page?: number;
+  limit?: number;
+}
+
+/** A workspace on the instance, as its owners see it: what exists, never what is in it. */
+export interface InstanceWorkspace {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  createdAt: string;
+  owners: Array<Pick<InstanceUser, 'id' | 'email' | 'firstName' | 'lastName' | 'displayName'>>;
+  memberCount: number;
+  projectCount: number;
+  sizeInBytes: number;
+}
+
+export interface InstanceWorkspaceListParams {
+  search?: string;
+  status?: 'active' | 'pendingDelete' | 'deleted';
+  page?: number;
+  limit?: number;
 }
 
 export interface InstanceAuditEntry {

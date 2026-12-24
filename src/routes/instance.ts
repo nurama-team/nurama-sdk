@@ -8,6 +8,12 @@ import {
   type InstanceOwner,
   type InstanceOwnerCandidate,
   type InstanceOwnerList,
+  type InstancePage,
+  type InstanceUser,
+  type InstanceUserDetail,
+  type InstanceUserListParams,
+  type InstanceWorkspace,
+  type InstanceWorkspaceListParams,
   type InstanceSettings,
   type UpdateInstanceSettingsBody,
 } from '@nurama/types';
@@ -107,6 +113,67 @@ export default function createInstanceMethods(client: NuramaClient) {
     /** Refused for an owner the operator named, and for the last owner. */
     async removeOwner(userId: string): Promise<void> {
       return client._request<void>({ method: 'DELETE', endpoint: `/v1/instance/owners/${userId}`, sendJWT: true });
+    },
+
+    /** The people with an account on the instance, newest first. Bots are left out. */
+    async getUsers(params?: InstanceUserListParams): Promise<InstancePage<InstanceUser>> {
+      return client._request<InstancePage<InstanceUser>>({
+        method: 'GET',
+        endpoint: '/v1/instance/users',
+        params,
+        sendJWT: true,
+      });
+    },
+
+    /** One account, with the workspaces and projects it belongs to. */
+    async getUser(userId: string): Promise<InstanceUserDetail> {
+      return client._request<InstanceUserDetail>({ method: 'GET', endpoint: `/v1/instance/users/${userId}`, sendJWT: true });
+    },
+
+    /** Signs the account out everywhere and stops it signing in. Refused for your own account and for an owner. */
+    async lockUser(userId: string): Promise<InstanceUser> {
+      return client._request<InstanceUser>({ method: 'POST', endpoint: `/v1/instance/users/${userId}/lock`, sendJWT: true });
+    },
+
+    async unlockUser(userId: string): Promise<InstanceUser> {
+      return client._request<InstanceUser>({ method: 'POST', endpoint: `/v1/instance/users/${userId}/unlock`, sendJWT: true });
+    },
+
+    /** Clears the account's two-factor authentication so it can be set up again. Refused for your own account. */
+    async resetUserMfa(userId: string): Promise<InstanceUser> {
+      return client._request<InstanceUser>({
+        method: 'POST',
+        endpoint: `/v1/instance/users/${userId}/reset-mfa`,
+        sendJWT: true,
+      });
+    },
+
+    /** Signs the account out on every device; it can sign in again at once. Refused for your own account. */
+    async signOutUser(userId: string): Promise<InstanceUser> {
+      return client._request<InstanceUser>({
+        method: 'POST',
+        endpoint: `/v1/instance/users/${userId}/sign-out`,
+        sendJWT: true,
+      });
+    },
+
+    /** Sends the account's verification email again. Refused once the address is verified. */
+    async resendUserVerification(userId: string): Promise<InstanceUser> {
+      return client._request<InstanceUser>({
+        method: 'POST',
+        endpoint: `/v1/instance/users/${userId}/resend-verification`,
+        sendJWT: true,
+      });
+    },
+
+    /** The workspaces on the instance, with owners, counts and size. */
+    async getWorkspaces(params?: InstanceWorkspaceListParams): Promise<InstancePage<InstanceWorkspace>> {
+      return client._request<InstancePage<InstanceWorkspace>>({
+        method: 'GET',
+        endpoint: '/v1/instance/workspaces',
+        params,
+        sendJWT: true,
+      });
     },
 
     /** What owners have done, newest first. Pass the last id shown as `before` for the next page. */

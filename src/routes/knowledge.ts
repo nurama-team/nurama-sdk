@@ -8,10 +8,14 @@ import {
   type KnowledgeContent,
   type KnowledgeImportPreview,
   type KnowledgeItem,
+  type KnowledgeItemProposal,
   type KnowledgeItemRelease,
+  type KnowledgeItemUpdateResult,
   type KnowledgeItemSummary,
   type KnowledgeMediaUploadFile,
+  type GetKnowledgeProjectContextParams,
   type KnowledgeMediaUploadResult,
+  type KnowledgeProjectContext,
   type KnowledgeShareMode,
   type KnowledgeStatus,
   type KnowledgeTemplate,
@@ -35,8 +39,6 @@ export interface CreateKnowledgeItemData {
   visibility?: KnowledgeVisibility;
   /** The document and its Markdown rendition */
   content?: Partial<KnowledgeContent>;
-  /** Free-form tags saying what the item applies to */
-  appliesTo?: string[];
   /** Defaults to the caller. Needs the right to verify. */
   ownerId?: string;
   /** ISO date. Needs the right to verify. */
@@ -184,6 +186,27 @@ export default function createKnowledgeMethods(client: NuramaClient) {
     },
 
     /**
+     * What an assistant should know before working on a project, in one
+     * answer: the text of its standing instructions and an index of its
+     * reference items. Drafts are never included.
+     * @param {string} projectId - The project.
+     * @param {GetKnowledgeProjectContextParams} [params] - `tags` (names or ids) keeps the items carrying one of
+     *   them and the items with no tag; `query` lists the reference items matching the work at hand first
+     *   (the index stops at 50); `full` loads every instruction's text, whatever its length.
+     * @returns {Promise<KnowledgeProjectContext>}
+     */
+    async getProjectContext(projectId: string, params?: GetKnowledgeProjectContextParams): Promise<KnowledgeProjectContext> {
+      if (!projectId) throw new Error('Project ID is required.');
+
+      return client._request<KnowledgeProjectContext>({
+        method: 'GET',
+        endpoint: `/v1/knowledge/project/${projectId}/context`,
+        params,
+        sendJWT: true,
+      });
+    },
+
+    /**
      * Lists a workspace's own knowledge items, without their content but with
      * how each is shared. Only for those who manage the workspace's knowledge.
      * @param {string} workspaceId - The workspace.
@@ -250,12 +273,14 @@ export default function createKnowledgeMethods(client: NuramaClient) {
      * Updates a knowledge item.
      * @param {string} knowledgeItemId - The item.
      * @param {UpdateKnowledgeItemData} data - The fields to change.
-     * @returns {Promise<KnowledgeItem>} The updated item.
+     * @returns {Promise<KnowledgeItemUpdateResult>} The updated item. When the change is new text for an
+     *   Instruction item in effect, asked for with an API token, it is not applied: the item comes back
+     *   as it stands, with the `proposal` that now waits for approval.
      */
-    async updateItem(knowledgeItemId: string, data: UpdateKnowledgeItemData): Promise<KnowledgeItem> {
+    async updateItem(knowledgeItemId: string, data: UpdateKnowledgeItemData): Promise<KnowledgeItemUpdateResult> {
       if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
 
-      return client._request<KnowledgeItem>({
+      return client._request<KnowledgeItemUpdateResult>({
         method: 'PATCH',
         endpoint: `/v1/knowledge/${knowledgeItemId}`,
         body: data,
@@ -274,6 +299,56 @@ export default function createKnowledgeMethods(client: NuramaClient) {
       return client._request<void>({
         method: 'DELETE',
         endpoint: `/v1/knowledge/${knowledgeItemId}`,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Lists the changes to an Instruction item that wait, or waited, for approval, newest first.
+     * @param {string} knowledgeItemId - The item.
+     * @param {{ status?: 'pending' | 'approved' | 'rejected' }} [params] - Only those in this status.
+     * @returns {Promise<KnowledgeItemProposal[]>}
+     */
+    async getProposals(
+      knowledgeItemId: string,
+      params?: { status?: KnowledgeItemProposal['status'] },
+    ): Promise<KnowledgeItemProposal[]> {
+      if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
+
+      return client._request<KnowledgeItemProposal[]>({
+        method: 'GET',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/proposals`,
+        params,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Approves a proposed change: it becomes the item's content. Only in a person's own session.
+     * @returns {Promise<KnowledgeItemUpdateResult>} The item as it now is, with the decided proposal.
+     */
+    async approveProposal(knowledgeItemId: string, proposalId: string, data: { note?: string } = {}): Promise<KnowledgeItemUpdateResult> {
+      if (!knowledgeItemId || !proposalId) throw new Error('Knowledge item ID and proposal ID are required.');
+
+      return client._request<KnowledgeItemUpdateResult>({
+        method: 'POST',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/proposals/${proposalId}/approve`,
+        body: data,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Rejects a proposed change. The item is unchanged. Only in a person's own session.
+     * @returns {Promise<KnowledgeItemProposal>} The decided proposal.
+     */
+    async rejectProposal(knowledgeItemId: string, proposalId: string, data: { note?: string } = {}): Promise<KnowledgeItemProposal> {
+      if (!knowledgeItemId || !proposalId) throw new Error('Knowledge item ID and proposal ID are required.');
+
+      return client._request<KnowledgeItemProposal>({
+        method: 'POST',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/proposals/${proposalId}/reject`,
+        body: data,
         sendJWT: true,
       });
     },

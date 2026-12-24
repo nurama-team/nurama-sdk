@@ -1,5 +1,5 @@
 import NuramaClient from '../NuramaClient.js';
-import { type Chat, type KnowledgeClass, type KnowledgeAiTextEstimate, type KnowledgeAiTextProposal, type KnowledgeAiTextSource, type KnowledgeContent, type KnowledgeImportPreview, type KnowledgeItem, type KnowledgeItemRelease, type KnowledgeItemSummary, type KnowledgeMediaUploadFile, type KnowledgeMediaUploadResult, type KnowledgeShareMode, type KnowledgeStatus, type KnowledgeTemplate, type KnowledgeTemplateSummary, type KnowledgeVisibility } from '@nurama/types';
+import { type Chat, type KnowledgeClass, type KnowledgeAiTextEstimate, type KnowledgeAiTextProposal, type KnowledgeAiTextSource, type KnowledgeContent, type KnowledgeImportPreview, type KnowledgeItem, type KnowledgeItemProposal, type KnowledgeItemRelease, type KnowledgeItemUpdateResult, type KnowledgeItemSummary, type KnowledgeMediaUploadFile, type GetKnowledgeProjectContextParams, type KnowledgeMediaUploadResult, type KnowledgeProjectContext, type KnowledgeShareMode, type KnowledgeStatus, type KnowledgeTemplate, type KnowledgeTemplateSummary, type KnowledgeVisibility } from '@nurama/types';
 /**
  * Data required to create a knowledge item.
  */
@@ -16,8 +16,6 @@ export interface CreateKnowledgeItemData {
     visibility?: KnowledgeVisibility;
     /** The document and its Markdown rendition */
     content?: Partial<KnowledgeContent>;
-    /** Free-form tags saying what the item applies to */
-    appliesTo?: string[];
     /** Defaults to the caller. Needs the right to verify. */
     ownerId?: string;
     /** ISO date. Needs the right to verify. */
@@ -128,6 +126,17 @@ export default function createKnowledgeMethods(client: NuramaClient): {
      */
     getProjectItems(projectId: string, params?: GetProjectKnowledgeParams): Promise<KnowledgeItemSummary[]>;
     /**
+     * What an assistant should know before working on a project, in one
+     * answer: the text of its standing instructions and an index of its
+     * reference items. Drafts are never included.
+     * @param {string} projectId - The project.
+     * @param {GetKnowledgeProjectContextParams} [params] - `tags` (names or ids) keeps the items carrying one of
+     *   them and the items with no tag; `query` lists the reference items matching the work at hand first
+     *   (the index stops at 50); `full` loads every instruction's text, whatever its length.
+     * @returns {Promise<KnowledgeProjectContext>}
+     */
+    getProjectContext(projectId: string, params?: GetKnowledgeProjectContextParams): Promise<KnowledgeProjectContext>;
+    /**
      * Lists a workspace's own knowledge items, without their content but with
      * how each is shared. Only for those who manage the workspace's knowledge.
      * @param {string} workspaceId - The workspace.
@@ -158,15 +167,40 @@ export default function createKnowledgeMethods(client: NuramaClient): {
      * Updates a knowledge item.
      * @param {string} knowledgeItemId - The item.
      * @param {UpdateKnowledgeItemData} data - The fields to change.
-     * @returns {Promise<KnowledgeItem>} The updated item.
+     * @returns {Promise<KnowledgeItemUpdateResult>} The updated item. When the change is new text for an
+     *   Instruction item in effect, asked for with an API token, it is not applied: the item comes back
+     *   as it stands, with the `proposal` that now waits for approval.
      */
-    updateItem(knowledgeItemId: string, data: UpdateKnowledgeItemData): Promise<KnowledgeItem>;
+    updateItem(knowledgeItemId: string, data: UpdateKnowledgeItemData): Promise<KnowledgeItemUpdateResult>;
     /**
      * Permanently deletes a knowledge item.
      * @param {string} knowledgeItemId - The item.
      * @returns {Promise<void>}
      */
     deleteItem(knowledgeItemId: string): Promise<void>;
+    /**
+     * Lists the changes to an Instruction item that wait, or waited, for approval, newest first.
+     * @param {string} knowledgeItemId - The item.
+     * @param {{ status?: 'pending' | 'approved' | 'rejected' }} [params] - Only those in this status.
+     * @returns {Promise<KnowledgeItemProposal[]>}
+     */
+    getProposals(knowledgeItemId: string, params?: {
+        status?: KnowledgeItemProposal["status"];
+    }): Promise<KnowledgeItemProposal[]>;
+    /**
+     * Approves a proposed change: it becomes the item's content. Only in a person's own session.
+     * @returns {Promise<KnowledgeItemUpdateResult>} The item as it now is, with the decided proposal.
+     */
+    approveProposal(knowledgeItemId: string, proposalId: string, data?: {
+        note?: string;
+    }): Promise<KnowledgeItemUpdateResult>;
+    /**
+     * Rejects a proposed change. The item is unchanged. Only in a person's own session.
+     * @returns {Promise<KnowledgeItemProposal>} The decided proposal.
+     */
+    rejectProposal(knowledgeItemId: string, proposalId: string, data?: {
+        note?: string;
+    }): Promise<KnowledgeItemProposal>;
     /**
      * Lists an item's numbered releases, newest first.
      * @param {string} knowledgeItemId - The item.
