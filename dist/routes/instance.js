@@ -15,6 +15,10 @@ export default function createInstanceMethods(client) {
         async getOverview() {
             return client._request({ method: 'GET', endpoint: '/v1/instance/overview', sendJWT: true });
         },
+        /** What the instance's storage is made of, the workspaces holding the most, and what each bucket should hold. No file is named. */
+        async getStorage() {
+            return client._request({ method: 'GET', endpoint: '/v1/instance/storage', sendJWT: true });
+        },
         /** Fetches the instance's licence from Nurama now. Rejects when it could not be fetched. */
         async refreshLicence() {
             return client._request({

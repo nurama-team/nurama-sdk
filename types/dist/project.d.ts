@@ -18,6 +18,14 @@ export interface ProjectSettings {
      * project; there is no workspace-wide policy.
      */
     originalPruning?: OriginalPruningPolicy | null;
+    /**
+     * Optional planning fields on tasks. Off unless true; there is no workspace
+     * value to inherit. With one off, its field is hidden and writes to it are
+     * refused, but values already stored are kept.
+     */
+    taskPriorityEnabled?: boolean | null;
+    taskTypeEnabled?: boolean | null;
+    taskDueDatesEnabled?: boolean | null;
 }
 /**
  * A project's automatic pruning of originals: deleting the uploaded file once

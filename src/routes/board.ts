@@ -1,11 +1,13 @@
 import NuramaClient from '../NuramaClient.js';
-import { type FileAttachmentData } from './chat.js';
+import { type AttachmentAnnotationsInput, type FileAttachmentData } from './chat.js';
 import {
   type Board,
   type BoardColumn,
   type BoardWithTasks,
   type SimilarTask,
   type Task,
+  type TaskFieldOption,
+  type TaskOptionField,
 } from '@nurama/types';
 
 // --- Request Body Interfaces ---
@@ -111,11 +113,59 @@ export interface TaskFirstMessageInput {
    * made from, so its files show with the task. Up to 3.
    */
   quotes?: string[];
+  /**
+   * Marks on those files, posted with them in the first message. Each names
+   * its file by `id` in `attachments` (`{ file }`). Images only, `dot` and
+   * `path` marks.
+   */
+  attachmentAnnotations?: Extract<AttachmentAnnotationsInput, { file: number }>[];
 }
 
 export type CreatedBoardTask = Task & { similarTasks?: SimilarTask[]; firstMessage?: TaskFirstMessage };
 
-export interface CreateBoardTaskData extends TaskFirstMessageInput {
+/**
+ * Priority, type and due date on a task write. Each is refused unless the
+ * project has its feature turned on (`taskPriorityEnabled`, `taskTypeEnabled`,
+ * `taskDueDatesEnabled` in the project's settings). Null clears the value.
+ */
+export interface TaskPlanningFields {
+  /** An option from the project's priority list (`board.getTaskOptions`). */
+  priorityOptionId?: string | null;
+  /** An option from the project's type list. */
+  typeOptionId?: string | null;
+  /** The day the task is due, YYYY-MM-DD. */
+  dueDate?: string | null;
+}
+
+/** Planning-field filters on a task list. */
+export interface TaskPlanningFilters {
+  /** Only tasks with this priority option; 'none' for tasks with no priority. */
+  priorityOptionId?: string | 'none';
+  /** Only tasks with this type option; 'none' for tasks with no type. */
+  typeOptionId?: string | 'none';
+  /** Only tasks due on or after this day (YYYY-MM-DD). */
+  dueAfter?: string;
+  /** Only tasks due on or before this day (YYYY-MM-DD). */
+  dueBefore?: string;
+  /** Only tasks due before `today` that are not complete or closed. */
+  overdue?: boolean;
+  /** The caller's current day (YYYY-MM-DD), for `overdue`. The server's UTC day when omitted. */
+  today?: string;
+}
+
+export interface CreateTaskOptionData {
+  field: TaskOptionField;
+  label: string;
+  /** One of the board column colours. */
+  color: string;
+}
+
+export interface UpdateTaskOptionData {
+  label?: string;
+  color?: string;
+}
+
+export interface CreateBoardTaskData extends TaskFirstMessageInput, TaskPlanningFields {
   subject: string;
   description?: string;
   assignedToId?: string;
@@ -146,7 +196,7 @@ export interface MoveTaskData {
   targetBoardId?: string;
 }
 
-export interface UpdateTaskDetailsData {
+export interface UpdateTaskDetailsData extends TaskPlanningFields {
   subject?: string;
   description?: string | null;
   assignedToId?: string | null;
@@ -211,6 +261,89 @@ export default function createBoardMethods(client: NuramaClient) {
       });
     },
 
+    // ========================================================================
+    // Task options (priority and type lists)
+    // ========================================================================
+
+    /**
+     * A project's option lists for the optional task fields priority and
+     * type, in the order the team gave them. A list is filled from a default
+     * set the first time its feature is turned on in the project's settings.
+     * @param projectId - The project.
+     * @param params - `field` for one list only; `includeArchived` to also get
+     *   options the team removed while tasks still used them.
+     */
+    async getTaskOptions(
+      projectId: string,
+      params?: { field?: TaskOptionField; includeArchived?: boolean }
+    ): Promise<{ results: TaskFieldOption[] }> {
+      if (!projectId) throw new Error('projectId is required.');
+      return client._request<{ results: TaskFieldOption[] }>({
+        method: 'GET',
+        endpoint: `/v1/boards/project/${projectId}/task-options`,
+        params,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Add an option at the bottom of a field's list. A label that was removed
+     * earlier and is still shown on old tasks is brought back.
+     */
+    async createTaskOption(projectId: string, data: CreateTaskOptionData): Promise<TaskFieldOption> {
+      if (!projectId) throw new Error('projectId is required.');
+      return client._request<TaskFieldOption>({
+        method: 'POST',
+        endpoint: `/v1/boards/project/${projectId}/task-options`,
+        body: data,
+        sendJWT: true,
+      });
+    },
+
+    /** Rename or recolour a task option. */
+    async updateTaskOption(projectId: string, optionId: string, data: UpdateTaskOptionData): Promise<TaskFieldOption> {
+      if (!projectId) throw new Error('projectId is required.');
+      if (!optionId) throw new Error('optionId is required.');
+      return client._request<TaskFieldOption>({
+        method: 'PUT',
+        endpoint: `/v1/boards/project/${projectId}/task-options/${optionId}`,
+        body: data,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Put a field's list in a new order. `optionIds` names every option of the
+     * field that is not archived, top to bottom; for priority the top one is
+     * the most urgent.
+     */
+    async reorderTaskOptions(
+      projectId: string,
+      data: { field: TaskOptionField; optionIds: string[] }
+    ): Promise<{ results: TaskFieldOption[] }> {
+      if (!projectId) throw new Error('projectId is required.');
+      return client._request<{ results: TaskFieldOption[] }>({
+        method: 'PUT',
+        endpoint: `/v1/boards/project/${projectId}/task-options/reorder`,
+        body: data,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Remove an option from its list. One that tasks still use is archived
+     * (`archived: true` in the result) and stays on those tasks.
+     */
+    async deleteTaskOption(projectId: string, optionId: string): Promise<{ archived: boolean }> {
+      if (!projectId) throw new Error('projectId is required.');
+      if (!optionId) throw new Error('optionId is required.');
+      return client._request<{ archived: boolean }>({
+        method: 'DELETE',
+        endpoint: `/v1/boards/project/${projectId}/task-options/${optionId}`,
+        sendJWT: true,
+      });
+    },
+
     /**
      * List every task in a project across all boards. Use `boardId:
      * 'unassigned'` to fetch only tasks not yet placed on a board.
@@ -227,8 +360,13 @@ export default function createBoardMethods(client: NuramaClient) {
       ids?: string[];
       page?: number;
       limit?: number;
+      /**
+       * One key: `createdAt`, `updatedAt`, `priority` (-1: most urgent first)
+       * or `dueDate` (1: soonest first). Tasks with no priority or due date
+       * come last either way.
+       */
       sort?: Record<string, 1 | -1>;
-    }): Promise<any> {
+    } & TaskPlanningFilters): Promise<any> {
       if (!projectId) throw new Error('projectId is required.');
       return client._request<any>({
         method: 'GET',
@@ -352,7 +490,7 @@ export default function createBoardMethods(client: NuramaClient) {
         status?: string;
         assignedToId?: string;
         tags?: string[];
-      }
+      } & TaskPlanningFilters
     ): Promise<Task[]> {
       if (!boardId) throw new Error('boardId is required.');
       return client._request<Task[]>({

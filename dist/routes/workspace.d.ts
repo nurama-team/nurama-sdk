@@ -1,5 +1,5 @@
 import NuramaClient from '../NuramaClient.js';
-import { type DeleteImpact } from '@nurama/types';
+import { type AssetPruneCancelResult, type AssetPrunePreview, type AssetPruneRequestResult, type DeleteImpact } from '@nurama/types';
 import { type CreateFolderData, type DeleteItemsData, type FolderResponse, type GetItemsAtPathParams, type MoveItemsData, type MoveItemsResult, type PaginatedResponse, type ProjectFileUploadBody } from './project.js';
 export interface CreateWorkspaceData {
     name: string;
@@ -164,5 +164,21 @@ export default function createWorkspaceMethods(client: NuramaClient): {
     deleteFiles(workspaceId: string, deleteData: DeleteItemsData): Promise<{
         count: number;
     }>;
+    /**
+     * What pruning the originals of a selection of the workspace's assets would do,
+     * without doing it. The assets may be in any of its projects or in none.
+     * Needs `canPruneAsset` on the workspace.
+     */
+    previewPruneOriginals(workspaceId: string, selection: {
+        assetIds: string[];
+    }): Promise<AssetPrunePreview>;
+    /** Requests prunes for every asset in the selection that can be pruned. Needs `canPruneAsset` on the workspace. */
+    pruneOriginals(workspaceId: string, selection: {
+        assetIds: string[];
+    }): Promise<AssetPruneRequestResult>;
+    /** Cancels every waiting prune in the selection. Needs `canPruneAsset` on the workspace. */
+    cancelPruneOriginals(workspaceId: string, selection: {
+        assetIds: string[];
+    }): Promise<AssetPruneCancelResult>;
 };
 //# sourceMappingURL=workspace.d.ts.map

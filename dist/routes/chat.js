@@ -485,6 +485,28 @@ export default function createChatMethods(client) {
             });
         },
         /**
+         * Every mark on one of a chat's attachments, from everyone who marked it,
+         * oldest first, each with the message it was posted with and its author.
+         * Requires read access to the chat (`canGetChat`); API tokens need the
+         * `chat:read` scope. An attachment from another chat, or one that has been
+         * removed, has none.
+         * @param {string} chatId - The chat the attachment is in.
+         * @param {string} assetId - The attachment.
+         * @returns {Promise<{ results: AttachmentAnnotationEntry[] }>}
+         * @throws {Error} 'chatId is required.' or 'assetId is required.' when either is falsy.
+         */
+        async getAttachmentAnnotations(chatId, assetId) {
+            if (!chatId)
+                throw new Error('chatId is required.');
+            if (!assetId)
+                throw new Error('assetId is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/chats/${chatId}/attachments/${assetId}/annotations`,
+                sendJWT: true,
+            });
+        },
+        /**
          * Retrieves a single message by ID with its most recent replies.
          * Requires read access to the message's chat (`canGetChatMessage`). `replies`
          * defaults to 10 (max 100) and `sort` (default `{ id: -1 }`) orders the included replies.

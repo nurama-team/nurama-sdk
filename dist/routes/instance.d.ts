@@ -1,5 +1,5 @@
 import NuramaClient from '../NuramaClient.js';
-import { type InstanceAccess, type InstanceApprovedEmail, type InstanceAuditLogPage, type InstanceLicenceDetail, type InstanceOverview, type InstanceOwner, type InstanceOwnerCandidate, type InstanceOwnerList, type InstancePage, type InstanceUser, type InstanceUserDetail, type InstanceUserListParams, type InstanceWorkspace, type InstanceWorkspaceListParams, type InstanceSettings, type UpdateInstanceSettingsBody } from '@nurama/types';
+import { type InstanceAccess, type InstanceApprovedEmail, type InstanceAuditLogPage, type InstanceLicenceDetail, type InstanceOverview, type InstanceOwner, type InstanceStorage, type InstanceOwnerCandidate, type InstanceOwnerList, type InstancePage, type InstanceUser, type InstanceUserDetail, type InstanceUserListParams, type InstanceWorkspace, type InstanceWorkspaceListParams, type InstanceSettings, type UpdateInstanceSettingsBody } from '@nurama/types';
 /**
  * Running a dedicated or self-hosted instance. Everything except `getAccess`
  * is for an owner of the instance with two-factor authentication on, in their
@@ -12,6 +12,8 @@ export default function createInstanceMethods(client: NuramaClient): {
     getAccess(): Promise<InstanceAccess>;
     /** What the instance is, its licence, plan, usage and health. */
     getOverview(): Promise<InstanceOverview>;
+    /** What the instance's storage is made of, the workspaces holding the most, and what each bucket should hold. No file is named. */
+    getStorage(): Promise<InstanceStorage>;
     /** Fetches the instance's licence from Nurama now. Rejects when it could not be fetched. */
     refreshLicence(): Promise<{
         licence: InstanceLicenceDetail | null;

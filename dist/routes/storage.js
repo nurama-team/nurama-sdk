@@ -64,6 +64,26 @@ export default function createStorageMethods(client) {
             });
         },
         /**
+             * A workspace's files across its projects and outside them, largest first unless asked
+             * otherwise. Each says where it is (`place`); `project` narrows the list to one project's
+             * or, with `outside`, to those in none. A file in a member chat the reader is not in is
+             * `private` and comes without its name. At most 200 come back. Requires permission to
+             * read the workspace's storage.
+             * @param {string} workspaceId - The workspace's id.
+             * @param {WorkspaceStorageFilesParams} [params] - Order, category, project and how many.
+             * @returns {Promise<WorkspaceStorageFiles>} The files.
+             */
+        async getWorkspaceStorageFiles(workspaceId, params = {}) {
+            if (!workspaceId)
+                throw new Error('workspaceId is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/storage/files/workspace/${workspaceId}`,
+                params,
+                sendJWT: true,
+            });
+        },
+        /**
              * Retrieves the latest storage record for a specific resource.
              * Requires authentication and permission.
              * @param {ResourceType} resourceType - The type of the resource.

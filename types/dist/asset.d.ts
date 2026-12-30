@@ -620,9 +620,10 @@ export interface AssetPrunePreview {
         ineligible: number;
         bytesReclaimed: number;
     };
+    /** `name` is null for an asset whose name the reader may not see (a workspace's preview only). */
     assets: Array<AssetPruneEligibility & {
         assetId: string;
-        name: string;
+        name: string | null;
         mediaType: string;
         originalState: string;
     }>;

@@ -197,6 +197,12 @@ interface BaseChatMessage {
      */
     annotations?: unknown;
     /**
+     * Marks this message drew on chat attachments, one entry per attachment: the
+     * attachment may be on this message or on another in the same chat. Kept
+     * apart from `annotations`, which apply to the chat's topic.
+     */
+    attachmentAnnotations?: AttachmentAnnotations[];
+    /**
      * The date and time the message was created.
      * @format int64
      */
@@ -245,6 +251,19 @@ interface BaseChatMessage {
  * Represents a chat message within a chat.
  */
 export interface ChatMessage extends BaseChatMessage {
+}
+/**
+ * Marks on one chat attachment. Images accept `dot` and `path` marks, the
+ * tools the web app offers on images; each mark has the same shape as a
+ * message annotation.
+ */
+export interface AttachmentAnnotations {
+    /**
+     * The attachment marked.
+     * @format objectId
+     */
+    assetId: ObjectId;
+    annotations: Record<string, any>[];
 }
 /**
  * Represents a chat conversation.

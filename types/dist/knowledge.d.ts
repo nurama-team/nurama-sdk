@@ -101,6 +101,36 @@ export interface KnowledgeAiTextEstimate {
     /** Whether the workspace holds enough credits for the estimate. */
     affordable?: boolean;
 }
+/** Where an item's AI brief stands, and what writing one would cost. */
+export interface KnowledgeAiBriefState {
+    /** The brief, when one has been written. */
+    brief: string | null;
+    /** The item's text has changed since: the brief is no longer loaded for assistants. */
+    stale: boolean;
+    writtenAt: string | null;
+    /** The item's text is too long for assistants to load whole, which is what a brief is for. */
+    needed: boolean;
+    available: boolean;
+    /** Why Nu cannot write one, when `available` is false. */
+    reason?: 'notInstruction' | 'locked' | 'noText' | 'disabled';
+    /** Briefs are written here without anyone asking, when an item's text changes. */
+    automatic: boolean;
+    /** The text is longer than one brief is written from: its end would not be read. */
+    cutOff?: boolean;
+    /** The most writing one can cost, in credits. */
+    estimatedCredits?: number;
+    /** Whether the workspace holds enough credits for the estimate. */
+    affordable?: boolean;
+}
+/** A brief Nu drafted, not yet saved as the item's. */
+export interface KnowledgeAiBriefDraft {
+    brief: string;
+    /** Names the text the draft was written from. Hand it back when saving. */
+    sourceHash: string;
+    billedCredits: number;
+    /** The text was longer than one brief is written from: its end was not read. */
+    cutOff: boolean;
+}
 /** Nu's restructured text, not yet applied to the item. */
 export interface KnowledgeAiTextProposal {
     source: KnowledgeAiTextSource;
@@ -397,6 +427,9 @@ export interface KnowledgeItem extends KnowledgeItemSummary {
     content: KnowledgeContent;
     /** The project files the text shows. Empty on a workspace item. */
     media?: KnowledgeMedia[];
-    /** The condensed rendition written for AI, when one exists */
+    /** The item's rules restated by Nu for assistants, loaded in the text's place while current */
     aiBrief?: string | null;
+    /** The text has changed since the brief was written, so the brief is no longer loaded */
+    aiBriefStale?: boolean;
+    aiBriefAt?: string | null;
 }

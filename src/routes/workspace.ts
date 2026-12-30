@@ -1,5 +1,10 @@
 import NuramaClient from '../NuramaClient.js';
-import { type DeleteImpact } from '@nurama/types';
+import {
+  type AssetPruneCancelResult,
+  type AssetPrunePreview,
+  type AssetPruneRequestResult,
+  type DeleteImpact,
+} from '@nurama/types';
 import {
   type CreateFolderData,
   type DeleteItemsData,
@@ -346,6 +351,43 @@ export default function createWorkspaceMethods(client: NuramaClient) {
         method: 'PUT',
         endpoint: `/v1/workspaces/${workspaceId}/files/delete`,
         body: deleteData,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * What pruning the originals of a selection of the workspace's assets would do,
+     * without doing it. The assets may be in any of its projects or in none.
+     * Needs `canPruneAsset` on the workspace.
+     */
+    async previewPruneOriginals(workspaceId: string, selection: { assetIds: string[] }): Promise<AssetPrunePreview> {
+      if (!workspaceId) throw new Error('workspaceId is required.');
+      return client._request<AssetPrunePreview>({
+        method: 'POST',
+        endpoint: `/v1/workspaces/${workspaceId}/original-pruning/preview`,
+        body: selection,
+        sendJWT: true,
+      });
+    },
+
+    /** Requests prunes for every asset in the selection that can be pruned. Needs `canPruneAsset` on the workspace. */
+    async pruneOriginals(workspaceId: string, selection: { assetIds: string[] }): Promise<AssetPruneRequestResult> {
+      if (!workspaceId) throw new Error('workspaceId is required.');
+      return client._request<AssetPruneRequestResult>({
+        method: 'POST',
+        endpoint: `/v1/workspaces/${workspaceId}/original-pruning/prune`,
+        body: selection,
+        sendJWT: true,
+      });
+    },
+
+    /** Cancels every waiting prune in the selection. Needs `canPruneAsset` on the workspace. */
+    async cancelPruneOriginals(workspaceId: string, selection: { assetIds: string[] }): Promise<AssetPruneCancelResult> {
+      if (!workspaceId) throw new Error('workspaceId is required.');
+      return client._request<AssetPruneCancelResult>({
+        method: 'POST',
+        endpoint: `/v1/workspaces/${workspaceId}/original-pruning/cancel`,
+        body: selection,
         sendJWT: true,
       });
     },

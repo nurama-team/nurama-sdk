@@ -52,6 +52,84 @@ export default function createBoardMethods(client) {
                 sendJWT: true,
             });
         },
+        // ========================================================================
+        // Task options (priority and type lists)
+        // ========================================================================
+        /**
+         * A project's option lists for the optional task fields priority and
+         * type, in the order the team gave them. A list is filled from a default
+         * set the first time its feature is turned on in the project's settings.
+         * @param projectId - The project.
+         * @param params - `field` for one list only; `includeArchived` to also get
+         *   options the team removed while tasks still used them.
+         */
+        async getTaskOptions(projectId, params) {
+            if (!projectId)
+                throw new Error('projectId is required.');
+            return client._request({
+                method: 'GET',
+                endpoint: `/v1/boards/project/${projectId}/task-options`,
+                params,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Add an option at the bottom of a field's list. A label that was removed
+         * earlier and is still shown on old tasks is brought back.
+         */
+        async createTaskOption(projectId, data) {
+            if (!projectId)
+                throw new Error('projectId is required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/boards/project/${projectId}/task-options`,
+                body: data,
+                sendJWT: true,
+            });
+        },
+        /** Rename or recolour a task option. */
+        async updateTaskOption(projectId, optionId, data) {
+            if (!projectId)
+                throw new Error('projectId is required.');
+            if (!optionId)
+                throw new Error('optionId is required.');
+            return client._request({
+                method: 'PUT',
+                endpoint: `/v1/boards/project/${projectId}/task-options/${optionId}`,
+                body: data,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Put a field's list in a new order. `optionIds` names every option of the
+         * field that is not archived, top to bottom; for priority the top one is
+         * the most urgent.
+         */
+        async reorderTaskOptions(projectId, data) {
+            if (!projectId)
+                throw new Error('projectId is required.');
+            return client._request({
+                method: 'PUT',
+                endpoint: `/v1/boards/project/${projectId}/task-options/reorder`,
+                body: data,
+                sendJWT: true,
+            });
+        },
+        /**
+         * Remove an option from its list. One that tasks still use is archived
+         * (`archived: true` in the result) and stays on those tasks.
+         */
+        async deleteTaskOption(projectId, optionId) {
+            if (!projectId)
+                throw new Error('projectId is required.');
+            if (!optionId)
+                throw new Error('optionId is required.');
+            return client._request({
+                method: 'DELETE',
+                endpoint: `/v1/boards/project/${projectId}/task-options/${optionId}`,
+                sendJWT: true,
+            });
+        },
         /**
          * List every task in a project across all boards. Use `boardId:
          * 'unassigned'` to fetch only tasks not yet placed on a board.

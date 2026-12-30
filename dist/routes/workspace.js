@@ -305,6 +305,43 @@ export default function createWorkspaceMethods(client) {
                 sendJWT: true,
             });
         },
+        /**
+         * What pruning the originals of a selection of the workspace's assets would do,
+         * without doing it. The assets may be in any of its projects or in none.
+         * Needs `canPruneAsset` on the workspace.
+         */
+        async previewPruneOriginals(workspaceId, selection) {
+            if (!workspaceId)
+                throw new Error('workspaceId is required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/workspaces/${workspaceId}/original-pruning/preview`,
+                body: selection,
+                sendJWT: true,
+            });
+        },
+        /** Requests prunes for every asset in the selection that can be pruned. Needs `canPruneAsset` on the workspace. */
+        async pruneOriginals(workspaceId, selection) {
+            if (!workspaceId)
+                throw new Error('workspaceId is required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/workspaces/${workspaceId}/original-pruning/prune`,
+                body: selection,
+                sendJWT: true,
+            });
+        },
+        /** Cancels every waiting prune in the selection. Needs `canPruneAsset` on the workspace. */
+        async cancelPruneOriginals(workspaceId, selection) {
+            if (!workspaceId)
+                throw new Error('workspaceId is required.');
+            return client._request({
+                method: 'POST',
+                endpoint: `/v1/workspaces/${workspaceId}/original-pruning/cancel`,
+                body: selection,
+                sendJWT: true,
+            });
+        },
     };
 }
 //# sourceMappingURL=workspace.js.map

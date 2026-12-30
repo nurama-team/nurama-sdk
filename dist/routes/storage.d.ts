@@ -112,6 +112,30 @@ export interface StorageFiles {
     totalBytes: number;
     files: StorageFile[];
 }
+/** Where a workspace's file is: a project, a Team Chat (`chat`), a member chat, or the workspace itself. */
+export interface StorageFilePlace {
+    kind: 'project' | 'chat' | 'memberChat' | 'workspace';
+    /** The project's or Team Chat's id; null otherwise. */
+    id: string | null;
+    name: string | null;
+    /** In a member chat the reader is not in: its name, pictures, folder and uploader are withheld. */
+    private: boolean;
+}
+export interface WorkspaceStorageFilesParams extends StorageFilesParams {
+    /** Only one project's files (its id), or `outside` for those in no project. */
+    project?: string;
+}
+export interface WorkspaceStorageFile extends Omit<StorageFile, 'name'> {
+    /** Null for a file marked `private`. */
+    name: string | null;
+    place: StorageFilePlace;
+}
+/** A workspace's files in the order asked for. `total` and `totalBytes` are of every file matching. */
+export interface WorkspaceStorageFiles extends Omit<StorageFiles, 'resourceType' | 'files'> {
+    resourceType: 'workspace';
+    project: string | null;
+    files: WorkspaceStorageFile[];
+}
 /**
  * Defines storage-related methods for the NuramaClient.
  * @param {NuramaClient} client - The NuramaClient instance.
@@ -145,6 +169,17 @@ export default function createStorageMethods(client: NuramaClient): {
          * @returns {Promise<StorageFiles>} The files.
          */
     getStorageFiles(projectId: string, params?: StorageFilesParams): Promise<StorageFiles>;
+    /**
+         * A workspace's files across its projects and outside them, largest first unless asked
+         * otherwise. Each says where it is (`place`); `project` narrows the list to one project's
+         * or, with `outside`, to those in none. A file in a member chat the reader is not in is
+         * `private` and comes without its name. At most 200 come back. Requires permission to
+         * read the workspace's storage.
+         * @param {string} workspaceId - The workspace's id.
+         * @param {WorkspaceStorageFilesParams} [params] - Order, category, project and how many.
+         * @returns {Promise<WorkspaceStorageFiles>} The files.
+         */
+    getWorkspaceStorageFiles(workspaceId: string, params?: WorkspaceStorageFilesParams): Promise<WorkspaceStorageFiles>;
     /**
          * Retrieves the latest storage record for a specific resource.
          * Requires authentication and permission.

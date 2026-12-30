@@ -6,6 +6,7 @@ import {
   type InstanceLicenceDetail,
   type InstanceOverview,
   type InstanceOwner,
+  type InstanceStorage,
   type InstanceOwnerCandidate,
   type InstanceOwnerList,
   type InstancePage,
@@ -35,6 +36,11 @@ export default function createInstanceMethods(client: NuramaClient) {
     /** What the instance is, its licence, plan, usage and health. */
     async getOverview(): Promise<InstanceOverview> {
       return client._request<InstanceOverview>({ method: 'GET', endpoint: '/v1/instance/overview', sendJWT: true });
+    },
+
+    /** What the instance's storage is made of, the workspaces holding the most, and what each bucket should hold. No file is named. */
+    async getStorage(): Promise<InstanceStorage> {
+      return client._request<InstanceStorage>({ method: 'GET', endpoint: '/v1/instance/storage', sendJWT: true });
     },
 
     /** Fetches the instance's licence from Nurama now. Rejects when it could not be fetched. */

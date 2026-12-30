@@ -81,6 +81,62 @@ export interface InstanceMediaProcessingHealth {
   ok: boolean;
 }
 
+/** A number of stored files and their size in bytes. */
+export interface StorageAuditFigure {
+  objects: number;
+  bytes: number;
+}
+
+/** What the database believes one storage bucket holds, by where each file stands. */
+export interface StorageAuditBucket {
+  /** Files of active assets. */
+  active: StorageAuditFigure;
+  /** Files of assets still uploading or processing. */
+  inProgress: StorageAuditFigure;
+  /** Originals asked to be pruned and not yet removed. */
+  pruning: StorageAuditFigure;
+  /** Files of deleted assets the cleanup pass has not removed yet. */
+  awaitingCleanup: StorageAuditFigure;
+  /** Media bucket only: temporary files. */
+  temporary?: StorageAuditFigure;
+  /** Originals bucket only: convo recordings and transcripts kept with their convo, not as assets. */
+  convoArtifacts?: StorageAuditFigure;
+  /** The sum: what the storage provider should report for the bucket. */
+  expected: StorageAuditFigure;
+}
+
+/** What the database believes is in storage, to hold against what the storage provider reports. */
+export interface StorageAudit {
+  /** Both buckets are one: the two figures are parts of a single total. */
+  singleBucket: boolean;
+  buckets: { original: StorageAuditBucket; media: StorageAuditBucket };
+  /** Active assets whose own size is not the sum of their files, and by how much in all. */
+  sizeMismatches: { assets: number; bytes: number };
+}
+
+export interface InstanceStorageCategory {
+  key: string;
+  count: number;
+  bytes: number;
+  originalBytes: number;
+  processedBytes: number;
+}
+
+/** What an instance's storage is made of, the workspaces holding the most, and the bucket figures. */
+export interface InstanceStorage {
+  resourceType: 'instance';
+  totalBytes: number;
+  /** Largest first. */
+  categories: InstanceStorageCategory[];
+  /** The 50 workspaces holding the most, largest first. */
+  workspaces: Array<{ id: string; name: string | null; slug: string | null; status: string | null; count: number; bytes: number }>;
+  /** Every workspace beyond those listed, as one figure. */
+  otherWorkspaces: { workspaces: number; count: number; bytes: number };
+  /** Storage in no workspace. */
+  outsideWorkspaces: { count: number; bytes: number };
+  audit: StorageAudit;
+}
+
 export interface InstanceOverview {
   instance: {
     slug: string | null;

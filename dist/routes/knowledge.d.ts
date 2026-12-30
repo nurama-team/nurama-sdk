@@ -1,5 +1,5 @@
 import NuramaClient from '../NuramaClient.js';
-import { type Chat, type KnowledgeClass, type KnowledgeAiTextEstimate, type KnowledgeAiTextProposal, type KnowledgeAiTextSource, type KnowledgeContent, type KnowledgeImportPreview, type KnowledgeItem, type KnowledgeItemProposal, type KnowledgeItemRelease, type KnowledgeItemUpdateResult, type KnowledgeItemSummary, type KnowledgeMediaUploadFile, type GetKnowledgeProjectContextParams, type KnowledgeMediaUploadResult, type KnowledgeProjectContext, type KnowledgeShareMode, type KnowledgeStatus, type KnowledgeTemplate, type KnowledgeTemplateSummary, type KnowledgeVisibility } from '@nurama/types';
+import { type Chat, type KnowledgeClass, type KnowledgeAiBriefDraft, type KnowledgeAiBriefState, type KnowledgeAiTextEstimate, type KnowledgeAiTextProposal, type KnowledgeAiTextSource, type KnowledgeContent, type KnowledgeImportPreview, type KnowledgeItem, type KnowledgeItemProposal, type KnowledgeItemRelease, type KnowledgeItemUpdateResult, type KnowledgeItemSummary, type KnowledgeMediaUploadFile, type GetKnowledgeProjectContextParams, type KnowledgeMediaUploadResult, type KnowledgeProjectContext, type KnowledgeShareMode, type KnowledgeStatus, type KnowledgeTemplate, type KnowledgeTemplateSummary, type KnowledgeVisibility } from '@nurama/types';
 /**
  * Data required to create a knowledge item.
  */
@@ -201,6 +201,39 @@ export default function createKnowledgeMethods(client: NuramaClient): {
     rejectProposal(knowledgeItemId: string, proposalId: string, data?: {
         note?: string;
     }): Promise<KnowledgeItemProposal>;
+    /**
+     * Where an Instruction item's AI brief stands and what writing one would cost.
+     * The brief is the item's rules restated by Nu, loaded for assistants in the
+     * text's place until the text changes. Costs nothing.
+     * @param {string} knowledgeItemId - The item.
+     * @returns {Promise<KnowledgeAiBriefState>} `available: false` with a reason when Nu cannot write one.
+     */
+    getAiBrief(knowledgeItemId: string): Promise<KnowledgeAiBriefState>;
+    /**
+     * Has Nu draft an Instruction item's AI brief from its current text. Bills
+     * the workspace and stores nothing: pass the draft to `saveAiBrief`.
+     * @param {string} knowledgeItemId - The item.
+     * @returns {Promise<KnowledgeAiBriefDraft>} The draft, with the hash that names the text it was written from.
+     */
+    generateAiBrief(knowledgeItemId: string): Promise<KnowledgeAiBriefDraft>;
+    /**
+     * Makes a brief the item's: Nu's draft as it came or edited, or one a
+     * person wrote. No model call and no charge.
+     * @param {string} knowledgeItemId - The item.
+     * @param {Object} brief - Its `text`, and for a draft from `generateAiBrief` its `sourceHash`,
+     *   so a draft of text that has since changed is refused.
+     * @returns {Promise<KnowledgeItem>} The item with its brief.
+     */
+    saveAiBrief(knowledgeItemId: string, brief: {
+        text: string;
+        sourceHash?: string;
+    }): Promise<KnowledgeItem>;
+    /**
+     * Removes an item's AI brief: assistants load its text again.
+     * @param {string} knowledgeItemId - The item.
+     * @returns {Promise<KnowledgeItem>} The item without a brief.
+     */
+    removeAiBrief(knowledgeItemId: string): Promise<KnowledgeItem>;
     /**
      * Lists an item's numbered releases, newest first.
      * @param {string} knowledgeItemId - The item.

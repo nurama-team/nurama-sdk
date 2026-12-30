@@ -1,5 +1,11 @@
 import NuramaClient from '../NuramaClient.js';
-import { type UpdateTaskDetailsData, type LinkTaskData, type TaskFirstMessage, type TaskFirstMessageInput } from './board.js';
+import {
+  type UpdateTaskDetailsData,
+  type LinkTaskData,
+  type TaskFirstMessage,
+  type TaskFirstMessageInput,
+  type TaskPlanningFields,
+} from './board.js';
 import {
   type Task, // Import Task type
   type PaginatedResult, // Import pagination types
@@ -113,7 +119,7 @@ export type GetTaskEventsResponse = PaginatedResponse<TaskEvent>;
  * @param {NuramaClient} client - The NuramaClient instance.
  * @returns {object} An object containing the task-related methods.
  */
-export interface BulkTaskDraft extends TaskFirstMessageInput {
+export interface BulkTaskDraft extends TaskFirstMessageInput, TaskPlanningFields {
   /** FE-assigned id; echoed back in `results` so the caller can map a
    *  per-task outcome onto the originating draft. */
   clientId: string;

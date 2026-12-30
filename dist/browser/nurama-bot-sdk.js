@@ -5028,6 +5028,40 @@
           body: deleteData,
           sendJWT: true
         });
+      },
+      /**
+       * What pruning the originals of a selection of the workspace's assets would do,
+       * without doing it. The assets may be in any of its projects or in none.
+       * Needs `canPruneAsset` on the workspace.
+       */
+      async previewPruneOriginals(workspaceId, selection) {
+        if (!workspaceId) throw new Error("workspaceId is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/workspaces/${workspaceId}/original-pruning/preview`,
+          body: selection,
+          sendJWT: true
+        });
+      },
+      /** Requests prunes for every asset in the selection that can be pruned. Needs `canPruneAsset` on the workspace. */
+      async pruneOriginals(workspaceId, selection) {
+        if (!workspaceId) throw new Error("workspaceId is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/workspaces/${workspaceId}/original-pruning/prune`,
+          body: selection,
+          sendJWT: true
+        });
+      },
+      /** Cancels every waiting prune in the selection. Needs `canPruneAsset` on the workspace. */
+      async cancelPruneOriginals(workspaceId, selection) {
+        if (!workspaceId) throw new Error("workspaceId is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/workspaces/${workspaceId}/original-pruning/cancel`,
+          body: selection,
+          sendJWT: true
+        });
       }
     };
   }
@@ -7853,6 +7887,26 @@
         });
       },
       /**
+       * Every mark on one of a chat's attachments, from everyone who marked it,
+       * oldest first, each with the message it was posted with and its author.
+       * Requires read access to the chat (`canGetChat`); API tokens need the
+       * `chat:read` scope. An attachment from another chat, or one that has been
+       * removed, has none.
+       * @param {string} chatId - The chat the attachment is in.
+       * @param {string} assetId - The attachment.
+       * @returns {Promise<{ results: AttachmentAnnotationEntry[] }>}
+       * @throws {Error} 'chatId is required.' or 'assetId is required.' when either is falsy.
+       */
+      async getAttachmentAnnotations(chatId, assetId) {
+        if (!chatId) throw new Error("chatId is required.");
+        if (!assetId) throw new Error("assetId is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/chats/${chatId}/attachments/${assetId}/annotations`,
+          sendJWT: true
+        });
+      },
+      /**
        * Retrieves a single message by ID with its most recent replies.
        * Requires read access to the message's chat (`canGetChatMessage`). `replies`
        * defaults to 10 (max 100) and `sort` (default `{ id: -1 }`) orders the included replies.
@@ -9442,6 +9496,25 @@
         });
       },
       /**
+           * A workspace's files across its projects and outside them, largest first unless asked
+           * otherwise. Each says where it is (`place`); `project` narrows the list to one project's
+           * or, with `outside`, to those in none. A file in a member chat the reader is not in is
+           * `private` and comes without its name. At most 200 come back. Requires permission to
+           * read the workspace's storage.
+           * @param {string} workspaceId - The workspace's id.
+           * @param {WorkspaceStorageFilesParams} [params] - Order, category, project and how many.
+           * @returns {Promise<WorkspaceStorageFiles>} The files.
+           */
+      async getWorkspaceStorageFiles(workspaceId, params = {}) {
+        if (!workspaceId) throw new Error("workspaceId is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/storage/files/workspace/${workspaceId}`,
+          params,
+          sendJWT: true
+        });
+      },
+      /**
            * Retrieves the latest storage record for a specific resource.
            * Requires authentication and permission.
            * @param {ResourceType} resourceType - The type of the resource.
@@ -10780,6 +10853,10 @@
       async getOverview() {
         return client._request({ method: "GET", endpoint: "/v1/instance/overview", sendJWT: true });
       },
+      /** What the instance's storage is made of, the workspaces holding the most, and what each bucket should hold. No file is named. */
+      async getStorage() {
+        return client._request({ method: "GET", endpoint: "/v1/instance/storage", sendJWT: true });
+      },
       /** Fetches the instance's licence from Nurama now. Rejects when it could not be fetched. */
       async refreshLicence() {
         return client._request({
@@ -11384,6 +11461,77 @@
           sendJWT: true
         });
       },
+      // ========================================================================
+      // Task options (priority and type lists)
+      // ========================================================================
+      /**
+       * A project's option lists for the optional task fields priority and
+       * type, in the order the team gave them. A list is filled from a default
+       * set the first time its feature is turned on in the project's settings.
+       * @param projectId - The project.
+       * @param params - `field` for one list only; `includeArchived` to also get
+       *   options the team removed while tasks still used them.
+       */
+      async getTaskOptions(projectId, params) {
+        if (!projectId) throw new Error("projectId is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/boards/project/${projectId}/task-options`,
+          params,
+          sendJWT: true
+        });
+      },
+      /**
+       * Add an option at the bottom of a field's list. A label that was removed
+       * earlier and is still shown on old tasks is brought back.
+       */
+      async createTaskOption(projectId, data) {
+        if (!projectId) throw new Error("projectId is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/boards/project/${projectId}/task-options`,
+          body: data,
+          sendJWT: true
+        });
+      },
+      /** Rename or recolour a task option. */
+      async updateTaskOption(projectId, optionId, data) {
+        if (!projectId) throw new Error("projectId is required.");
+        if (!optionId) throw new Error("optionId is required.");
+        return client._request({
+          method: "PUT",
+          endpoint: `/v1/boards/project/${projectId}/task-options/${optionId}`,
+          body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * Put a field's list in a new order. `optionIds` names every option of the
+       * field that is not archived, top to bottom; for priority the top one is
+       * the most urgent.
+       */
+      async reorderTaskOptions(projectId, data) {
+        if (!projectId) throw new Error("projectId is required.");
+        return client._request({
+          method: "PUT",
+          endpoint: `/v1/boards/project/${projectId}/task-options/reorder`,
+          body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * Remove an option from its list. One that tasks still use is archived
+       * (`archived: true` in the result) and stays on those tasks.
+       */
+      async deleteTaskOption(projectId, optionId) {
+        if (!projectId) throw new Error("projectId is required.");
+        if (!optionId) throw new Error("optionId is required.");
+        return client._request({
+          method: "DELETE",
+          endpoint: `/v1/boards/project/${projectId}/task-options/${optionId}`,
+          sendJWT: true
+        });
+      },
       /**
        * List every task in a project across all boards. Use `boardId:
        * 'unassigned'` to fetch only tasks not yet placed on a board.
@@ -11793,6 +11941,65 @@
           method: "POST",
           endpoint: `/v1/knowledge/${knowledgeItemId}/proposals/${proposalId}/reject`,
           body: data,
+          sendJWT: true
+        });
+      },
+      /**
+       * Where an Instruction item's AI brief stands and what writing one would cost.
+       * The brief is the item's rules restated by Nu, loaded for assistants in the
+       * text's place until the text changes. Costs nothing.
+       * @param {string} knowledgeItemId - The item.
+       * @returns {Promise<KnowledgeAiBriefState>} `available: false` with a reason when Nu cannot write one.
+       */
+      async getAiBrief(knowledgeItemId) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "GET",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/ai-brief`,
+          sendJWT: true
+        });
+      },
+      /**
+       * Has Nu draft an Instruction item's AI brief from its current text. Bills
+       * the workspace and stores nothing: pass the draft to `saveAiBrief`.
+       * @param {string} knowledgeItemId - The item.
+       * @returns {Promise<KnowledgeAiBriefDraft>} The draft, with the hash that names the text it was written from.
+       */
+      async generateAiBrief(knowledgeItemId) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "POST",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/ai-brief`,
+          sendJWT: true
+        });
+      },
+      /**
+       * Makes a brief the item's: Nu's draft as it came or edited, or one a
+       * person wrote. No model call and no charge.
+       * @param {string} knowledgeItemId - The item.
+       * @param {Object} brief - Its `text`, and for a draft from `generateAiBrief` its `sourceHash`,
+       *   so a draft of text that has since changed is refused.
+       * @returns {Promise<KnowledgeItem>} The item with its brief.
+       */
+      async saveAiBrief(knowledgeItemId, brief) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "PUT",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/ai-brief`,
+          body: { brief },
+          sendJWT: true
+        });
+      },
+      /**
+       * Removes an item's AI brief: assistants load its text again.
+       * @param {string} knowledgeItemId - The item.
+       * @returns {Promise<KnowledgeItem>} The item without a brief.
+       */
+      async removeAiBrief(knowledgeItemId) {
+        if (!knowledgeItemId) throw new Error("Knowledge item ID is required.");
+        return client._request({
+          method: "DELETE",
+          endpoint: `/v1/knowledge/${knowledgeItemId}/ai-brief`,
           sendJWT: true
         });
       },
@@ -12984,10 +13191,10 @@
 
   // src/version.ts
   var SDK_VERSION = {
-    version: "1.4.16",
-    buildTimestamp: "2026-12-24T08:01:28.827Z",
-    buildHash: "26ec8b75f81399832c7ed32647859660",
-    gitCommit: "64b01db",
+    version: "1.4.17",
+    buildTimestamp: "2026-12-30T16:39:13.075Z",
+    buildHash: "d05065149557e85887e812958a449ad8",
+    gitCommit: "9608235",
     dirty: false
   };
 

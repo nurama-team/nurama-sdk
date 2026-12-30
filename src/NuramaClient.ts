@@ -1237,6 +1237,11 @@ export type { SDKVersionInfo };
 export type { HealthStatus } from './routes/version.js';
 export type { UserTodo } from './routes/user.js';
 export type { TaskFirstMessage, TaskFirstMessageInput } from './routes/board.js';
+export type {
+  AttachmentAnnotation,
+  AttachmentAnnotationsInput,
+  AttachmentAnnotationEntry,
+} from './routes/chat.js';
 export type { PublicInvite, PublicInviteResource } from './routes/invite.js';
 export type {
   SupportTicketScope,

@@ -2,6 +2,8 @@ import NuramaClient from '../NuramaClient.js';
 import {
   type Chat,
   type KnowledgeClass,
+  type KnowledgeAiBriefDraft,
+  type KnowledgeAiBriefState,
   type KnowledgeAiTextEstimate,
   type KnowledgeAiTextProposal,
   type KnowledgeAiTextSource,
@@ -349,6 +351,73 @@ export default function createKnowledgeMethods(client: NuramaClient) {
         method: 'POST',
         endpoint: `/v1/knowledge/${knowledgeItemId}/proposals/${proposalId}/reject`,
         body: data,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Where an Instruction item's AI brief stands and what writing one would cost.
+     * The brief is the item's rules restated by Nu, loaded for assistants in the
+     * text's place until the text changes. Costs nothing.
+     * @param {string} knowledgeItemId - The item.
+     * @returns {Promise<KnowledgeAiBriefState>} `available: false` with a reason when Nu cannot write one.
+     */
+    async getAiBrief(knowledgeItemId: string): Promise<KnowledgeAiBriefState> {
+      if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
+
+      return client._request<KnowledgeAiBriefState>({
+        method: 'GET',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/ai-brief`,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Has Nu draft an Instruction item's AI brief from its current text. Bills
+     * the workspace and stores nothing: pass the draft to `saveAiBrief`.
+     * @param {string} knowledgeItemId - The item.
+     * @returns {Promise<KnowledgeAiBriefDraft>} The draft, with the hash that names the text it was written from.
+     */
+    async generateAiBrief(knowledgeItemId: string): Promise<KnowledgeAiBriefDraft> {
+      if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
+
+      return client._request<KnowledgeAiBriefDraft>({
+        method: 'POST',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/ai-brief`,
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Makes a brief the item's: Nu's draft as it came or edited, or one a
+     * person wrote. No model call and no charge.
+     * @param {string} knowledgeItemId - The item.
+     * @param {Object} brief - Its `text`, and for a draft from `generateAiBrief` its `sourceHash`,
+     *   so a draft of text that has since changed is refused.
+     * @returns {Promise<KnowledgeItem>} The item with its brief.
+     */
+    async saveAiBrief(knowledgeItemId: string, brief: { text: string; sourceHash?: string }): Promise<KnowledgeItem> {
+      if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
+
+      return client._request<KnowledgeItem>({
+        method: 'PUT',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/ai-brief`,
+        body: { brief },
+        sendJWT: true,
+      });
+    },
+
+    /**
+     * Removes an item's AI brief: assistants load its text again.
+     * @param {string} knowledgeItemId - The item.
+     * @returns {Promise<KnowledgeItem>} The item without a brief.
+     */
+    async removeAiBrief(knowledgeItemId: string): Promise<KnowledgeItem> {
+      if (!knowledgeItemId) throw new Error('Knowledge item ID is required.');
+
+      return client._request<KnowledgeItem>({
+        method: 'DELETE',
+        endpoint: `/v1/knowledge/${knowledgeItemId}/ai-brief`,
         sendJWT: true,
       });
     },

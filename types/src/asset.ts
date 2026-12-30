@@ -650,7 +650,8 @@ export interface AssetPruneSelection {
 /** What pruning a selection would do. */
 export interface AssetPrunePreview {
   totals: { selected: number; eligible: number; ineligible: number; bytesReclaimed: number };
-  assets: Array<AssetPruneEligibility & { assetId: string; name: string; mediaType: string; originalState: string }>;
+  /** `name` is null for an asset whose name the reader may not see (a workspace's preview only). */
+  assets: Array<AssetPruneEligibility & { assetId: string; name: string | null; mediaType: string; originalState: string }>;
   notFound: string[];
 }
 

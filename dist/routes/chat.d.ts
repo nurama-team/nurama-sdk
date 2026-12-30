@@ -1,5 +1,5 @@
 import NuramaClient from '../NuramaClient.js';
-import { type Asset, type Chat, type ChatMessage, type ChatMember, type Folder, type LinkPreview, type Membership, type PaginatedResult, type CursorPaginatedResult, type ReadState } from '@nurama/types';
+import { type Asset, type Chat, type ChatMessage, type ChatMember, type Folder, type LinkPreview, type Membership, type PaginatedResult, type PublicUser, type CursorPaginatedResult, type ReadState } from '@nurama/types';
 /** Unread state for one member chat, as returned by `getMemberChatReadStates`. */
 export interface MemberChatReadState {
     chatId: string;
@@ -182,11 +182,46 @@ export interface PathAnnotation extends BaseAnnotation {
     nestedAnnotations?: NestedAnnotation[];
 }
 export type Annotation = DotAnnotation | FrameCommentAnnotation | ShapeAnnotation | TextAnnotation | PathAnnotation;
+/** The marks an image attachment accepts: the tools the web app offers on images. */
+export type AttachmentAnnotation = DotAnnotation | PathAnnotation;
+/**
+ * Marks on one chat attachment, naming it in one of two ways:
+ * - `file`: a file sent in this same request's `attachments`, by its `id`;
+ * - `assetId`: an attachment already in the chat, on any message.
+ * Only image attachments can be marked, with `dot` and `path` marks.
+ */
+export type AttachmentAnnotationsInput = {
+    file: number;
+    assetId?: never;
+    annotations: AttachmentAnnotation[];
+} | {
+    assetId: string;
+    file?: never;
+    annotations: AttachmentAnnotation[];
+};
+/** One message's marks on an attachment, as `getAttachmentAnnotations` lists them. */
+export interface AttachmentAnnotationEntry {
+    messageId: string;
+    authorId: string | null;
+    author: PublicUser | null;
+    /** Set instead of `authorId` for a message posted without an account on a public release. */
+    guestId?: string;
+    guestName?: string;
+    guestColor?: string;
+    createdAt: number;
+    annotations: AttachmentAnnotation[];
+}
 export interface CreateMessageData {
     content?: string;
     attachments?: (FileAttachmentData | ScratchAttachmentRef)[];
     replyToId?: string;
     annotations?: Annotation[];
+    /**
+     * Marks on chat attachments, kept apart from `annotations` (which apply to
+     * the chat's topic). Up to 6 entries of up to 50 marks each, and no more
+     * than 100 marks in the message counting `annotations`.
+     */
+    attachmentAnnotations?: AttachmentAnnotationsInput[];
     mentions?: string[];
     assetMentions?: string[];
     folderMentions?: string[];
@@ -221,6 +256,15 @@ export interface ReviseMessageData {
     publicMentions?: string[];
     taskMentions?: string[];
     annotations?: Annotation[];
+    /**
+     * Replaces the message's marks on attachments; `[]` removes them. Only
+     * attachments already in the chat (`assetId`) can be named. Left out, the
+     * marks are kept.
+     */
+    attachmentAnnotations?: {
+        assetId: string;
+        annotations: AttachmentAnnotation[];
+    }[];
     quotes?: string[];
     linkPreviews?: LinkPreview[];
 }
@@ -664,6 +708,20 @@ export default function createChatMethods(client: NuramaClient): {
      * @throws {Error} 'chatId is required.' when `chatId` is falsy.
      */
     getMessages(chatId: string, params?: GetMessagesParams): Promise<PaginatedResponse<ChatMessageResponse>>;
+    /**
+     * Every mark on one of a chat's attachments, from everyone who marked it,
+     * oldest first, each with the message it was posted with and its author.
+     * Requires read access to the chat (`canGetChat`); API tokens need the
+     * `chat:read` scope. An attachment from another chat, or one that has been
+     * removed, has none.
+     * @param {string} chatId - The chat the attachment is in.
+     * @param {string} assetId - The attachment.
+     * @returns {Promise<{ results: AttachmentAnnotationEntry[] }>}
+     * @throws {Error} 'chatId is required.' or 'assetId is required.' when either is falsy.
+     */
+    getAttachmentAnnotations(chatId: string, assetId: string): Promise<{
+        results: AttachmentAnnotationEntry[];
+    }>;
     /**
      * Retrieves a single message by ID with its most recent replies.
      * Requires read access to the message's chat (`canGetChatMessage`). `replies`
