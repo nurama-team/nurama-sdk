@@ -253,9 +253,10 @@ interface BaseChatMessage {
 export interface ChatMessage extends BaseChatMessage {
 }
 /**
- * Marks on one chat attachment. Images accept `dot` and `path` marks, the
- * tools the web app offers on images; each mark has the same shape as a
- * message annotation.
+ * Marks on one chat attachment. Images accept `dot` and `path` marks; video
+ * and audio files accept `frameComment` marks pinned to a moment or a range
+ * (a video's may hold dots and paths drawn on that frame). Each mark has the
+ * same shape as a message annotation.
  */
 export interface AttachmentAnnotations {
     /**
